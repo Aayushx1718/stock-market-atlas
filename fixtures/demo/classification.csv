@@ -1,0 +1,13 @@
+exchange,key,sector,nifty50
+NSE,ASHA,Consumer Staples,1
+BSE,590101,Consumer Staples,1
+NSE,DHARA,Energy,1
+BSE,590102,Energy,1
+NSE,INDUS,Industrials,0
+BSE,590103,Industrials,0
+BSE,590104,Materials,0
+NSE,KAVERI,Industrials,0
+NSE,MONSOON,Technology,0
+NSE,VISTARA,Industrials,0
+BSE,590105,Consumer Staples,0
+BSE,590106,Energy,0
