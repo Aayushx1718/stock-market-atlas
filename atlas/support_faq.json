@@ -1,0 +1,131 @@
+[
+  {
+    "id": "login",
+    "title": "Login and access",
+    "keywords": "login sign in password account access khul open",
+    "english": "Atlas runs at http://127.0.0.1:3000 on your computer. This installation has no Atlas login. For broker login issues, use your broker’s official support.",
+    "hinglish": "Atlas aapke computer par http://127.0.0.1:3000 par chalta hai. Is installation mein Atlas login nahin hai. Broker login ke liye broker ki official support use karein.",
+    "money": false,
+    "links": []
+  },
+  {
+    "id": "portfolio",
+    "title": "Portfolio and P&L mismatches",
+    "keywords": "portfolio holdings pnl p&l mismatch profit loss value galat transaction charges",
+    "english": "Check the exchange, symbol, trade date, quantity and charges in My Portfolio. Compare the quote date with your broker statement. Atlas uses imported prices and the entries saved in this browser. For actual balances or settlement, contact your broker.",
+    "hinglish": "My Portfolio mein exchange, symbol, date, quantity aur charges check karein. Quote date ko broker statement se milayein. Atlas imported prices aur browser mein saved entries use karta hai. Actual balance ya settlement ke liye broker se baat karein.",
+    "money": true,
+    "links": []
+  },
+  {
+    "id": "watchlist",
+    "title": "Watchlist",
+    "keywords": "watchlist watch save stock follow list",
+    "english": "Open Watchlist, search for the symbol and choose Add. Saved stocks belong to this browser and the selected dataset.",
+    "hinglish": "Watchlist mein symbol search karke Add chunein. Saved stocks isi browser aur selected dataset mein rehte hain.",
+    "money": false,
+    "links": []
+  },
+  {
+    "id": "imports",
+    "title": "Market-data imports",
+    "keywords": "import bhavcopy csv nse bse old price stale missing market data upload coverage",
+    "english": "Check Data Coverage for the exchange master and trading dates. Use official exchange files with the existing importer. Keep Demo separate from Imported data and back up SQLite before importing.",
+    "hinglish": "Data Coverage mein exchange master aur trading dates check karein. Existing importer mein official exchange files use karein. Demo aur Imported data alag rakhein, aur import se pehle SQLite backup lein.",
+    "money": false,
+    "links": []
+  },
+  {
+    "id": "ipo",
+    "title": "IPO applications",
+    "keywords": "ipo application apply allotment listing issue asba",
+    "english": "Atlas IPO Tracker shows reference dates from imported files. Apply and check allotment through your broker, bank or the official registrar. Atlas cannot submit applications.",
+    "hinglish": "Atlas IPO Tracker imported files ki dates dikhata hai. Apply karne ya allotment check karne ke liye broker, bank ya official registrar use karein. Atlas application submit nahin karta.",
+    "money": true,
+    "links": [
+      {
+        "label": "SEBI · investor information",
+        "url": "https://investor.sebi.gov.in/"
+      }
+    ]
+  },
+  {
+    "id": "upi",
+    "title": "UPI mandates",
+    "keywords": "upi mandate autopay approve pending",
+    "english": "Check the mandate in your UPI app and verify the IPO and amount with your broker. For a missing or suspicious mandate, use the UPI app’s or bank’s official support. Never share your UPI PIN or OTP.",
+    "hinglish": "UPI app mein mandate check karein aur IPO aur amount broker se verify karein. Missing ya suspicious mandate ke liye UPI app ya bank ki official support use karein. UPI PIN ya OTP share na karein.",
+    "money": true,
+    "links": [
+      {
+        "label": "NPCI · official UPI information",
+        "url": "https://www.npci.org.in/what-we-do/upi/product-overview"
+      }
+    ]
+  },
+  {
+    "id": "blocked",
+    "title": "Blocked funds",
+    "keywords": "blocked block hold lien funds unblocking paisa atka",
+    "english": "Check the hold in your bank or UPI app. For an IPO hold or delayed release, contact the bank or UPI provider and confirm application status with your broker. Atlas cannot release a hold.",
+    "hinglish": "Bank ya UPI app mein hold check karein. IPO hold ya late release ke liye bank ya UPI provider se baat karein aur broker se application status confirm karein. Atlas hold release nahin kar sakta.",
+    "money": true,
+    "links": [
+      {
+        "label": "NPCI · official UPI information",
+        "url": "https://www.npci.org.in/what-we-do/upi/product-overview"
+      }
+    ]
+  },
+  {
+    "id": "refund",
+    "title": "Refunds",
+    "keywords": "refund reversal return money wapas",
+    "english": "For a refund or reversal, check your broker’s confirmation and bank or UPI statement, then use the provider’s official support. Atlas cannot issue or track refunds.",
+    "hinglish": "Refund ya reversal ke liye broker confirmation aur bank ya UPI statement check karein, phir provider ki official support use karein. Atlas refund issue ya track nahin karta.",
+    "money": true,
+    "links": [
+      {
+        "label": "NPCI · official UPI information",
+        "url": "https://www.npci.org.in/what-we-do/upi/product-overview"
+      }
+    ]
+  },
+  {
+    "id": "payment",
+    "title": "Payment or debit discrepancy",
+    "keywords": "payment debit deducted kat gaya twice duplicate amount discrepancy",
+    "english": "Compare your bank or UPI statement with the broker’s transaction history. If real money was debited or the amount differs, contact the bank, UPI provider or broker through its official support channel. A price or ledger mismatch in Atlas is a display issue.",
+    "hinglish": "Bank ya UPI statement ko broker history se milayein. Agar paisa debit hua hai ya amount alag hai, bank, UPI provider ya broker ki official support use karein. Atlas ka price ya ledger mismatch display issue hai.",
+    "money": true,
+    "links": [
+      {
+        "label": "NPCI · official UPI information",
+        "url": "https://www.npci.org.in/what-we-do/upi/product-overview"
+      }
+    ]
+  },
+  {
+    "id": "unauthorized",
+    "title": "Unauthorized or suspicious transactions",
+    "keywords": "unauthorized unauthorised suspicious fraud scam unknown stolen bina permission",
+    "english": "Contact your bank or UPI provider immediately using its official app, website or the number printed on your card. Use its unauthorized-transaction reporting or blocking options if available. Share no PIN, OTP, password or full bank/card details with Atlas.",
+    "hinglish": "Bank ya UPI provider ki official app, website ya card par diye number se turant contact karein. Unauthorized transaction report ya block ka option use karein. PIN, OTP, password ya poori bank/card details Atlas mein share na karein.",
+    "money": true,
+    "links": [
+      {
+        "label": "NPCI · official UPI information",
+        "url": "https://www.npci.org.in/what-we-do/upi/product-overview"
+      }
+    ]
+  },
+  {
+    "id": "technical",
+    "title": "Technical problems",
+    "keywords": "technical error blank load server localhost refresh crash windows cmd",
+    "english": "Confirm Atlas is running and open http://127.0.0.1:3000. Refresh with Ctrl+F5 after an update. If the issue continues, save a ticket with the page name and the error text, excluding personal details.",
+    "hinglish": "Atlas chal raha hai ya nahin check karein aur http://127.0.0.1:3000 kholein. Update ke baad Ctrl+F5 karein. Problem rahe toh page name aur error text ke saath ticket save karein, personal details ke bina.",
+    "money": false,
+    "links": []
+  }
+]
