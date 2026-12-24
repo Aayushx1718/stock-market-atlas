@@ -1,6 +1,14 @@
 window.AtlasDates = (() => {
   const css = document.createElement('style')
   css.textContent = `
+  .at-pills{display:flex;flex-wrap:wrap;gap:4px;max-width:100%;min-width:0}
+  .at-pills button,.at-period .at-pills button{border:1px solid #32474d;border-radius:20px;background:#111e25;color:#c4d6da;font:600 13px system-ui;min-height:36px;padding:7px 12px;cursor:pointer}
+  .at-pills button[aria-pressed=true],.at-period .at-pills button[aria-pressed=true]{background:#63e2c4;border-color:#63e2c4;color:#082725}
+  .at-pills button:focus-visible,.at-pills button:hover{outline:2px solid #7ee7d1;outline-offset:1px}
+  .at-pills button:disabled{opacity:.5;cursor:default}
+  .at-coverage,.at-period small.at-coverage{display:block;flex-basis:100%;font:13px/1.6 system-ui;color:#b8d4d6;white-space:normal;overflow-wrap:anywhere}
+  .at-coverage[data-partial=true],.at-period small.at-coverage[data-partial=true]{color:#ffce8b}
+  @media(max-width:600px){.at-pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.at-pills button,.at-period .at-pills button{padding:6px 3px;min-height:40px}}
   .at-period,.at-fields{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%;min-width:0}
   .at-period{font:13px system-ui;flex:1 1 350px}
   .at-period small,.at-summary{flex-basis:100%;color:#a6b9bd;font:12px/1.5 system-ui}
@@ -83,5 +91,21 @@ window.AtlasDates = (() => {
     box.showModal()
     box.querySelector('[aria-pressed=true]')?.focus()
   }
-  return {fmt,read,pick}
+  const presets={'1D':0,'1M':1,'3M':3,'6M':6,'1Y':12,'5Y':60,All:null,Custom:null}
+  function since(end,key,first){
+    if(key==='All')return first
+    const d=new Date(end),day=d.getUTCDate()
+    d.setUTCDate(1)
+    d.setUTCMonth(d.getUTCMonth()-presets[key])
+    d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()))
+    return d.toISOString().slice(0,10)
+  }
+  function coverage(key,from,to,days){
+    const first=days[0],last=days.at(-1)
+    const requested=key==='All'?'All imports':key+' requested '+fmt(from)+(from===to?'':' – '+fmt(to))
+    const partial=!first||first>from||last<to
+    const actual=first?'Actual '+fmt(first)+(first===last?'':' – '+fmt(last))+' · '+days.length+' observations':'No observations'
+    return {partial,text:[requested,actual,partial&&'Partial window',key!=='1D'&&first&&'Returns use observed closes only'].filter(Boolean).join(' · ')}
+  }
+  return {fmt,read,pick,presets,since,coverage}
 })()

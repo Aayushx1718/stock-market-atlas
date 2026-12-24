@@ -7,13 +7,14 @@
 <h1>Stock Time Travel</h1><p class="muted">Explore recorded prices alongside dated filings and headlines. Raw prices are unadjusted for splits, dividends and other corporate actions.</p>
 <div class="tabs"><button id="past">Price history</button><button id="market">Market range</button><button id="live">Intraday</button></div>
 <div class="panel"><div class="bar"><input type="search" id="query" aria-label="Search stocks" placeholder="Company, symbol, code or ISIN"><select id="venue" aria-label="Exchange"><option value="">Both exchanges</option><option>NSE</option><option>BSE</option></select><button id="find" class="go">Search</button></div>
-<div id="dates" class="bar actions" style="margin-top:14px" hidden><label>From<input type="hidden" id="from"></label><label>To<input type="hidden" id="to"></label><button id="latest">Latest</button><button id="apply" class="go">Show range</button></div>
+<div id="periods" class="at-pills" role="group" aria-label="History period" style="margin-top:14px"></div>
+<div id="dates" class="bar actions" style="margin-top:14px" hidden><label>From<input type="hidden" id="from"></label><label>To<input type="hidden" id="to"></label><button id="apply" class="go">Apply</button><button id="latest">Reset</button></div>
+<div id="windowInfo" class="at-coverage" aria-live="polite"></div>
 <div id="results"></div><div id="rangeList" class="scroll"></div><div id="pages" class="bar"></div></div>
 <p role="status" id="message"></p>
 <section id="detail" hidden><div class="panel">
 <div id="identity" class="tag"></div><h2 id="company"></h2>
-<div class="bar actions" id="filters"><div id="periods" class="bar"><button data-n="3">3M</button><button data-n="6">6M</button><button data-n="12">1Y</button><button data-n="60">5Y</button></div>
-<label id="asLabel">As of<input type="hidden" id="asof"></label><button id="now">Today</button><button id="full" hidden>Full session</button></div>
+<div class="bar actions" id="filters"><label id="asLabel">As of<input type="hidden" id="asof"></label><button id="now">Today</button><button id="full" hidden>Full session</button></div>
 <p id="basis" class="muted"></p><div id="summary" class="stats"></div><div id="chart"></div>
 <div class="bar"><label>Observation <select id="point"></select></label><span id="selected"></span></div>
 <div id="gaps" class="muted"></div></div>
@@ -31,7 +32,7 @@ const iso=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
 const link=(url,text)=>String(url).startsWith('https://')?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(text)+' ↗</a>':esc(text)
 const box=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>'
 const table=(headers,rows)=>'<table><thead><tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
-let mode='past', stock, months=3, full=false, off=0, ticket=0, seq=0, data, counts=[], timer
+let mode='past', stock, period='3M', applied='3M', bounds=null, full=false, off=0, ticket=0, seq=0, data, counts=[], timer
 async function api(path){
  const r=await fetch('/api/time-travel/'+path,{cache:'no-store'})
  if(!r.ok)throw Error(r.status===401?'Sign in to Atlas again.':r.status===422?'Check the dates and selection.':'Data unavailable. Check the local server and imported records.')
@@ -42,21 +43,51 @@ async function coverage(){
  counts=await api('coverage')
  $('counts').innerHTML=counts.map(c=>'<article><strong>'+c.exchange+' · '+fmt(c.records)+' daily prices</strong><br>'+esc(c.first)+' → '+esc(c.latest)+'<br><small>'+fmt(c.sessions)+' sessions · '+fmt(c.priced_listings)+' priced listings<br>Calendar through '+esc(c.calendar_through)+'</small></article>').join('')
 }
-function latest(){
- const c=counts.find(x=>x.exchange===$('venue').value)
- $('from').value=c?.first||'';$('to').value=c?.latest||''
+function displayPeriod(){
+ for(const b of $('periods').children)b.setAttribute('aria-pressed',b.textContent===period)
+ $('dates').hidden=period!=='Custom'||mode==='live'
+ $('asLabel').hidden=$('now').hidden=mode==='past'&&period==='Custom'
+}
+function choosePeriod(next,run=true){
+ period=next
+ displayPeriod()
+ const ex=mode==='market'?$('venue').value:stock?.exchange||$('venue').value
+ const rows=counts.filter(c=>!ex||c.exchange===ex)
+ const first=rows.map(c=>c.first).filter(Boolean).sort()[0]
+ const last=rows.map(c=>c.latest).filter(Boolean).sort().at(-1)
+ if(next==='Custom'){
+  $('from').value=bounds?.from||first||''
+  $('to').value=bounds?.to||last||''
+  $('windowInfo').textContent='Apply to update the current view'
+  return
+ }
+ applied=next
+ bounds=null
+ if(mode==='market'){
+  $('to').value=last||''
+  $('from').value=last?AtlasDates.since(last,next,first):''
+ }
+ $('windowInfo').textContent=''
+ if(run){off=0;if(mode==='market'||!stock)search();else load()}
+}
+for(const key of Object.keys(AtlasDates.presets)){
+ const b=document.createElement('button')
+ b.textContent=key;b.onclick=()=>choosePeriod(key)
+ $('periods').append(b)
 }
 function switchTo(next){
  mode=next;off=0;seq++;ticket++;$('message').textContent=''
  for(const k of ['past','market','live'])$(k).setAttribute('aria-pressed',mode===k)
- $('dates').hidden=mode!=='market';$('periods').hidden=mode!=='past'
+ $('periods').hidden=mode==='live';$('windowInfo').textContent='';$('dates').hidden=true
  $('filters').hidden=mode==='market';$('full').hidden=mode!=='live';$('context').hidden=mode==='live'
  $('venue').options[0].disabled=mode==='market'
  if(mode==='market'){
   $('venue').value=params.get('exchange')||stock?.exchange||'NSE'
-  latest()
-  if(params.has('from')){$('from').value=params.get('from');$('to').value=params.get('to')}
+  choosePeriod('All',false)
+  if(params.has('from')){choosePeriod('Custom',false);applied='Custom';$('from').value=params.get('from');$('to').value=params.get('to')}
  }
+ if(mode==='past')choosePeriod('3M',false)
+ if(mode==='live')$('asLabel').hidden=$('now').hidden=false
  $('asof').value=mode==='live'?iso():counts.filter(c=>!stock||stock.exchange===c.exchange).map(c=>c.latest).filter(Boolean).sort().at(-1)||''
  $('now').textContent=mode==='live'?'Today':'Latest'
  if(next==='market'||!stock)search()
@@ -71,7 +102,12 @@ async function search(){
  if(range){
   if($('from').value>$('to').value){$('message').textContent='From must precede To';return}
   if(!$('from').value||!$('to').value){$('message').textContent='Choose From and To dates. No prices are assumed.';return}
-  p.set('since',$('from').value);p.set('until',$('to').value)
+  const info=await AtlasDates.read($('venue').value)
+  if(ticket!==n)return
+  bounds={from:$('from').value,to:$('to').value}
+  const c=AtlasDates.coverage(applied,bounds.from,bounds.to,info.days.filter(d=>d>=bounds.from&&d<=bounds.to))
+  $('windowInfo').textContent=c.text;$('windowInfo').dataset.partial=c.partial
+  p.set('since',bounds.from);p.set('until',bounds.to)
  }
  try{
  const res=await api((range?'market':'search')+'?'+p)
@@ -80,7 +116,7 @@ async function search(){
  $('message').textContent=rows.length?'':'No matching imported records for this selection.'
  if(range){
  $('results').innerHTML='<p class="muted">First to last stored close · sessions shown against imported exchange dates. Choose a stock for daily prices and calendar gaps.</p>'
- $('rangeList').innerHTML=table(['Stock','First','Start','Last','End','Return','High','Low','Volume','Sessions'],rows.map((r,i)=>['<button data-i="'+i+'">'+esc(r.symbol)+' · '+esc(r.key)+'</button>',esc(r.first),money(r.start),esc(r.last),money(r.end),pct(r.change),money(r.high),money(r.low),fmt(r.volume),r.sessions+'/'+r.available]))
+ $('rangeList').innerHTML=table(['Stock','First','Start','Last','End','Observed return','High','Low','Volume','Sessions'],rows.map((r,i)=>['<button data-i="'+i+'">'+esc(r.symbol)+' · '+esc(r.key)+'</button>',esc(r.first),money(r.start),esc(r.last),money(r.end),pct(r.change),money(r.high),money(r.low),fmt(r.volume),r.sessions+'/'+r.available]))
  }else $('results').innerHTML=rows.map((r,i)=>'<button class="result" data-i="'+i+'"><span>'+esc(r.name)+'<small>'+esc(r.symbol)+' · '+esc(r.key)+' · '+esc(r.isin)+'</small></span><b class="tag">'+esc(r.exchange)+'</b></button>').join('')
  document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{stock=rows[+b.dataset.i];if(!range)clearList();load(true)})
  for(const [label,step,show] of [['Previous',-20,off>0],['Next',20,range?res.more:res.length>20]])if(show){
@@ -93,17 +129,29 @@ async function load(scroll=false){
  $('message').textContent='';$('detail').hidden=true
  $('identity').textContent=stock.exchange+' · '+stock.symbol+' · '+stock.key
  $('company').textContent=stock.name
- document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===months))
+
  $('full').setAttribute('aria-pressed',full);$('full').textContent=full?'Use 9:30 start':'Full session'
  const date=$('asof').value||iso()
  try{
- let result=await api(live?'session/'+stock.id+'?full='+full+'&day='+date:'history/'+stock.id+'?months='+months+'&as_of='+(range?$('to').value:date)+(range?'&since='+$('from').value:''))
+ if(!live&&!range&&applied!=='Custom'){
+  const first=counts.find(c=>c.exchange===stock.exchange)?.first
+  bounds={from:AtlasDates.since(date,applied,first)||date,to:date}
+  if(bounds.from>date)bounds.from=date
+ }
+ const result=await api(live?'session/'+stock.id+'?full='+full+'&day='+date:'history/'+stock.id+'?as_of='+bounds.to+'&since='+bounds.from)
  if(n!==seq)return
  data=result
  const a=data.rows,first=a[0],last=a.at(-1)
  $('detail').hidden=false
- $('basis').textContent=live?data.status+' · '+(data.finish?data.start.slice(11,16)+'–'+data.finish:'No scheduled hours')+' IST · Previous stored close '+money(data.baseline)+' ('+(data.baseline_day||'unavailable')+') · Worker '+(data.worker?.state||'not confirmed')+' '+(data.worker?.checked||''):'Requested '+data.start+' → '+data.end+' · '+a.length+' observations'+(a.length?' · Actual '+first.day+' → '+last.day:'')
- $('summary').innerHTML=first?box(live?'First bar close':'First close',money(first.close))+box('Last close',money(last.close))+box(live?'vs previous close':'Raw return',pct(live?last.change:data.change))+box('High',money(Math.max(...a.map(r=>+r.high))))+box('Low',money(Math.min(...a.map(r=>+r.low))))+box('Volume',fmt(a.reduce((v,r)=>v+r.volume,0))):''
+ $('basis').textContent=live?data.status+' · '+(data.finish?data.start.slice(11,16)+'–'+data.finish:'No scheduled hours')+' IST · Previous stored close '+money(data.baseline)+' ('+(data.baseline_day||'unavailable')+') · Worker '+(data.worker?.state||'not confirmed')+' '+(data.worker?.checked||''):''
+ $('basis').className='at-coverage'
+ $('basis').dataset.partial=false
+ if(!live){
+  const c=AtlasDates.coverage(applied,data.start,data.end,a.map(r=>r.day))
+  $('basis').textContent=c.text+(data.gaps.length?' · '+data.gaps.length+' known gaps':'')
+  $('basis').dataset.partial=c.partial||!!data.gaps.length
+ }
+ $('summary').innerHTML=first?box(live?'First bar close':'First close',money(first.close))+box('Last close',money(last.close))+box(live?'vs previous close':'Observed return',pct(live?last.change:data.change))+box('High',money(Math.max(...a.map(r=>+r.high))))+box('Low',money(Math.min(...a.map(r=>+r.low))))+box('Volume',fmt(a.reduce((v,r)=>v+r.volume,0))):''
  $('gaps').innerHTML=live?'Completed bars only. Times indicate bar ends. No interpolated prices.': '<p>Known scheduled dates without a price: '+data.gaps.length+' · Days without calendar verification: '+data.unknown_calendar_days+'</p>'+(data.gaps.length?'<details><summary>Show missing dates</summary>'+data.gaps.join(' · ')+'</details>':'')
  $('point').innerHTML=a.map((r,i)=>'<option value="'+i+'">'+esc(r.day)+'</option>').reverse().join('')
  $('point').disabled=!a.length
@@ -165,10 +213,16 @@ function draw(i){
 }
 $('point').onchange=()=>select(+$('point').value)
 for(const k of ['past','market','live'])$(k).onclick=()=>switchTo(k)
-$('find').onclick=$('apply').onclick=()=>{off=0;search()}
+$('find').onclick=()=>{off=0;search()}
+$('apply').onclick=()=>{
+ const from=$('from').value,to=$('to').value
+ if(!from||!to||from>to){$('windowInfo').textContent='Choose valid dates with From on or before To';return}
+ applied='Custom';bounds={from,to};$('windowInfo').textContent=''
+ if(mode==='market'||!stock)$('find').click();else load()
+}
 $('query').oninput=()=>{clearTimeout(timer);timer=setTimeout($('find').onclick,300)}
-$('venue').onchange=()=>{if(mode==='market')latest();$('find').click()}
-$('latest').onclick=async()=>{await coverage();latest();$('find').click()}
+$('venue').onchange=()=>{if(mode==='market')choosePeriod('All',false);$('find').click()}
+$('latest').onclick=async()=>{await coverage();choosePeriod('All')}
 $('asof').onchange=()=>load()
 $('now').onclick=async()=>{
  const info=await AtlasDates.read(stock?.exchange,stock?.id,mode==='live')
@@ -185,7 +239,7 @@ for(const id of ['from','to','asof']){
  sync()
  button.onclick=async()=>{
   try{
-   const info=await AtlasDates.read(mode==='market'?$('venue').value:stock?.exchange,mode==='market'?null:stock?.id,mode==='live')
+   const info=await AtlasDates.read(mode==='market'?$('venue').value:stock?.exchange||$('venue').value,mode==='market'?null:stock?.id,mode==='live')
    AtlasDates.pick(info,field.value,d=>{
     field.value=d
     if(id==='asof')load()
@@ -194,7 +248,7 @@ for(const id of ['from','to','asof']){
  }
 }
 $('full').onclick=()=>{full=!full;load()}
-document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{months=+b.dataset.n;load()})
+
 window.onresize=()=>{if(!$('detail').hidden&&data?.rows.length)draw(+$('point').value)}
 setInterval(()=>{if(!document.hidden&&mode==='live'&&!$('detail').hidden&&$('asof').value===iso())load()},60000)
 coverage().then(()=>switchTo(params.has('from')?'market':params.has('session')?'live':'past')).catch(error)

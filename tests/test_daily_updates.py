@@ -257,3 +257,23 @@ def test_year_inbox_checkpoint(workspace):
         assert len(list(folder.glob("*.sqlite3"))) == 1
         for checkpoint in folder.glob("*.json"):
             assert len(json.loads(checkpoint.read_text())["2026-12-03"]["sha256"]) == 64
+
+
+def test_offline_restart_and_task_guards(workspace):
+    config = workspace / "auto-eod.json"
+    original = json.loads(config.read_text(encoding="utf-8-sig"))
+    config.write_text("{}")
+    assert all("not configured" in v for v in job.run_once(NOW, lambda *_: pytest.fail("network")).values())
+    for item in original.values():
+        item["start_from"] = "2026-12-03"
+    config.write_text(json.dumps(original))
+    # Resume on Saturday after missing Thursday and Friday.
+    resumed = NOW + timedelta(days=2)
+    assert all("Waiting" in v for v in job.run_once(resumed).values())
+    engine("real").dispose()
+    engine.cache_clear()
+    assert all("Imported" in v for v in job.run_once(resumed+timedelta(minutes=31)).values())
+    for script in ("register-intraday.ps1", "register-daily.ps1"):
+        text = (DEMO.parents[1] / "scripts" / script).read_text()
+        for flag in ("-AtLogOn", "-StartWhenAvailable", "-MultipleInstances IgnoreNew", "Get-ScheduledTask"):
+            assert flag in text

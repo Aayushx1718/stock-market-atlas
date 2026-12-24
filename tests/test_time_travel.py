@@ -254,3 +254,27 @@ def test_waterfall_range(sandbox):
                 assert [p["timestamp"] for p in stock["trace"]] == [second, third]
         hist = client.get(f"/api/research/history/{asset()}?dataset=real&since={second}&through={third}").json()
         assert [p["day"] for p in hist["month"]] == [second, third]
+
+
+def test_period_login_and_coverage(sandbox):
+    import secrets
+    from atlas import auth
+    password = secrets.token_urlsafe(24)
+    address = "atlas@example.invalid"
+    auth.setup(address, password)
+    headers = {"x-atlas-auth": "1"}
+    with TestClient(app, base_url="https://testserver") as client:
+        assert client.get("/api/time-travel/dates").status_code == 401
+        assert client.post("/api/auth/login", headers=headers,
+                           json={"email": address, "password": password}).status_code == 200
+        assert "AtlasFocus" in client.get("/atlas-market.js").text
+        assert "History period" in client.get("/stock-time-travel").text
+        rows = add_history(sandbox)
+        url = f"/api/time-travel/history/{asset()}?as_of=2026-12-03&since="
+        one = client.get(url+"2026-12-03").json()
+        assert len(one["rows"]) == 1 and one["change"] is None
+        five = client.get(url+"2021-12-03").json()
+        assert five["start"] == "2021-12-03" and five["rows"][0]["day"] == rows[0]["date"]
+        assert five["gaps"] and five["unknown_calendar_days"]
+        client.post("/api/auth/logout", headers=headers)
+        assert client.get("/api/time-travel/dates").status_code == 401

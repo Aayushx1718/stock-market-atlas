@@ -22,40 +22,55 @@ function AtlasHome(props){
   return h('div',null,h(Al,{...props,dates:props.dates.length?props.dates:data?.days||[]}),data&&h('div',{className:'at-summary'},summary.map(t=>h('div',{key:t},t)),h('a',{href:'/stock-time-travel#coverage'},'Coverage & setup')))
 }
 
+function AtlasFocus({bars,span,frame}){
+  const days=bars.map(b=>b.day)
+  const c=window.AtlasDates.coverage(span?.key||'All',span?.from||frame.start_time,span?.to||frame.end_time,days)
+  return k.createElement('p',{className:'at-coverage','data-partial':c.partial},c.text)
+}
+
 function AtlasRange({venue,span,day,mode,frame,apply,revision}){
-  const h=k.createElement,{fmt,pick}=window.AtlasDates
+  const h=k.createElement,{pick,fmt,presets,since,coverage}=window.AtlasDates
   const info=useAtlasDays(venue,revision)
-  const [choice,select]=k.useState(mode==='single'?'single':span?'custom':'full'),[from,start]=k.useState(''),[to,end]=k.useState(''),[error,warn]=k.useState('')
+  const [draft,edit]=k.useState(null),[error,warn]=k.useState('')
   const days=info?.days||[],last=days.at(-1)
-  function change(value){
-    select(value);warn('')
-    start(span?.from||days[0]);end(day||span?.to||last)
-    if(value==='full')apply('period',null)
-    if(parseInt(value)&&last){
-      const d=new Date(last),n=d.getUTCDate()
-      d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-parseInt(value))
-      d.setUTCDate(Math.min(n,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()))
-      apply('period',{from:d.toISOString().slice(0,10),to:last})
+  const key=mode==='single'?'1D':span?.key||'All'
+  const choice=draft?'Custom':key
+  function change(next){
+    warn('')
+    if(next==='Custom'){
+      edit({from:span?.from||days[0],to:span?.to||day||last})
+      return
     }
+    edit(null)
+    if(next==='All')apply('period',null)
+    else if(next==='1D')apply('single',null,last)
+    else apply('period',{from:since(last,next),to:last,key:next})
   }
   function submit(){
-    if(choice==='single'&&days.includes(to||last))apply('single',null,to||last)
-    else if(choice==='custom'&&from<=to&&days.some(d=>d>=from&&d<=to))apply('period',{from,to})
-    else return warn(from>to?'From must precede To':'No imported sessions in this range')
-    warn('')
+    if(draft.from>draft.to)return warn('From must precede To')
+    if(!days.some(d=>d>=draft.from&&d<=draft.to))return warn('No imported sessions in this range')
+    apply('period',{...draft,key:'Custom'});edit(null);warn('')
   }
-  const dateButton=(label,value,set)=>h('button',{className:'at-date','aria-label':label,'aria-haspopup':'dialog',disabled:!info,onClick:()=>pick(info,value,set,choice==='single')},label+' · '+fmt(value))
-  const axis=mode==='single'?[frame?.day]:frame?.axis_days||[]
+  const axis=mode==='single'?(frame?.day?[frame.day]:[]):frame?.axis_days||[]
+  const from=span?.from||axis[0],to=span?.to||axis.at(-1)
   const gaps=info&&Object.entries(info.venues).filter(([ex])=>!venue||venue===ex).map(([ex,v])=>{
-    const missing=v.due.filter(d=>d>=(span?.from||axis[0])&&d<=(span?.to||axis.at(-1))&&!v.days.includes(d))
-    return missing.length?ex+' '+missing.length+' missing':''
+    const missing=v.due.filter(d=>d>=from&&d<=to&&!v.days.includes(d))
+    return missing.length?ex+' '+missing.length+' known gaps':''
   }).filter(Boolean)
+  const c=coverage(key,from,to,axis)
+  function field(label,value,onPick,only=false){
+    return h('button',{className:'at-date','aria-label':label,'aria-haspopup':'dialog',disabled:!info,
+      onClick:()=>pick(info,value,onPick,only)},label+' · '+fmt(value))
+  }
   return h('div',{className:'at-period'},
-    h('select',{'aria-label':'Daily view',value:choice,onChange:e=>change(e.target.value)},
-      Object.entries({full:'Full history',single:'Single day',custom:'Custom range','1M':'1M','3M':'3M','6M':'6M','12M':'1Y','60M':'5Y'}).map(([v,t])=>h('option',{key:v,value:v},t))),
-    ['single','custom'].includes(choice)&&h('div',{className:'at-fields'},
-      choice==='custom'&&dateButton('From',from,start),dateButton(choice==='single'?'Trade date':'To',to||day||last,end),
-      h('button',{onClick:submit,className:'at-go'},'Apply')),
-    choice!=='full'&&h('button',{onClick:()=>change('full')},'Reset'),
-    h('small',{'aria-live':'polite'},error||(axis[0]?[fmt(axis[0]),axis.length>1&&fmt(axis.at(-1)),axis.length+' imported',...(gaps||[])].filter(Boolean).join(' · '):'No sessions loaded')))
+    h('div',{className:'at-pills',role:'group','aria-label':'Daily view'},
+      Object.keys(presets).map(v=>h('button',{key:v,disabled:!last,'aria-pressed':choice===v,onClick:()=>change(v)},v))),
+    choice==='1D'&&field('Trade date',day||last,d=>apply('single',null,d),true),
+    choice==='Custom'&&h('div',{className:'at-fields'},
+      field('From',(draft||span).from,d=>edit({...draft||span,from:d})),
+      field('To',(draft||span).to,d=>edit({...draft||span,to:d})),
+      h('button',{onClick:submit,disabled:!draft,className:'at-go'},'Apply'),
+      h('button',{onClick:()=>change('All')},'Reset')),
+    h('small',{className:'at-coverage','data-partial':c.partial||!!gaps?.length,'aria-live':'polite'},
+      error||(draft?'Apply to update · ':'')+[c.text,...(gaps||[])].join(' · ')))
 }

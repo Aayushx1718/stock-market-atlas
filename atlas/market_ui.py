@@ -13,6 +13,8 @@ def market_script(frontend):
     i = source.index("function jv(")
     head, body = source[:i], source[i:]
     changes = {
+        'a.jsx(vv,{bars:Re,session:Ke,select:b})':
+            'a.jsxs(a.Fragment,{children:[a.jsx(AtlasFocus,{bars:Re,span,frame:ne}),a.jsx(vv,{bars:Re,session:Ke,select:b})]})',
         '[V,O]=k.useState("period"),': '[V,O]=k.useState("period"),[span,setSpan]=k.useState(null),',
         '[H,B]=k.useState("full")': '[H,B]=k.useState("0930")',
         'for(const C of[ji,un])C.delete("intraday_only"),C.set("daily_view",V);':

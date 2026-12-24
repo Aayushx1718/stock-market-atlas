@@ -96,3 +96,47 @@ Get-ScheduledTask -TaskName 'Stock Market Atlas*' | ForEach-Object {
 & $py -m atlas.auto_eod --status
 Get-Content (Join-Path $d 'live-bars-status.json') -ErrorAction SilentlyContinue
 ~~~
+
+## AtlasPeriods update for AtlasRange 1883b6e
+
+The waterfall, Price history and Market range share the same buttons. Use 1D for one session, All for imported history or Custom to apply date boundaries. Market presets end at the latest imported price date. Price history uses the chosen as-of date. Month ends clamp to the last valid day, including leap years. A partial window means the requested endpoints extend beyond the observed prices, including when a boundary is a closed day. Returns, rankings, volume and extremes use only the observations shown. Known gaps use verified calendars. Dates before the available calendar years are unverified. Stock-specific gaps can also be suspensions or periods before listing. No annualization or synthetic history is added.
+
+### Existing Windows installation, Command Prompt
+
+Stop the server and wait for imports to finish. Keep the existing ATLAS_DATA_DIR. Use the supplied checksum command for the downloaded AtlasPeriods.zip. The offline installer verifies known code, backs up changed files and snapshots active top-level SQLite databases into the local user's private AtlasBackups directory. Keep this backup private. Browser profiles and data folders stay in place. Use the same Chrome profile and http://127.0.0.1:3000/ origin. To undo the code update, stop the app and restore the backup's code folder over the same checkout. Database restoration is unnecessary.
+
+~~~cmd
+cd /d "%USERPROFILE%\stock-market-atlas"
+.venv\Scripts\python.exe "%USERPROFILE%\Downloads\AtlasPeriods.zip"
+.venv\Scripts\python.exe "%USERPROFILE%\Downloads\AtlasPeriods.zip" --apply
+start-atlas-existing.cmd
+~~~
+
+### Automatic updates, only when a source is ready
+
+Check these in another Command Prompt from the project directory. A missing task, manual mode or disabled provider means there is no confirmed automatic delivery.
+
+~~~cmd
+.venv\Scripts\python.exe -m atlas.auto_eod --status
+schtasks /query /tn "Stock Market Atlas EOD" /v /fo LIST
+schtasks /query /tn "Stock Market Atlas Intraday" /v /fo LIST
+~~~
+
+Preserve existing configuration. For a new authorized file inbox run the following only when genuine exchange finals can be delivered. Inbox registration alone cannot obtain prices.
+
+~~~cmd
+.venv\Scripts\python.exe -m atlas.setup_eod --inbox NSE BSE
+.venv\Scripts\python.exe -m atlas.auto_eod
+powershell.exe -NoProfile -File ".\scripts\register-daily.ps1"
+~~~
+
+For intraday, follow the Kite configuration above first. Keep tokens private. Run these only after confirming the provider, symbol mapping, entitlement and task-account environment. Check live-bars-status.json in the active data folder, recorded bar times and both scheduled task reports after logon. A successful task exit alone does not prove delivery.
+
+~~~cmd
+.venv\Scripts\python.exe -m atlas.live_bars
+powershell.exe -NoProfile -File ".\scripts\register-intraday.ps1"
+~~~
+
+### Historical source compatibility
+
+[NSE Data & Analytics](https://www.nseindia.com/static/market-data/eod-historical-data-subscription) offers licensed Capital Market EOD and historical data. Ask for a sample, date coverage and permitted local use before considering a subscription. [BSE Historical Bhav Copy](https://www.bseindia.com/markets/marketinfo/bhavcopy) separates Equity UDiFF and discontinued earlier formats. Use only entitled cash-equity final files with original filenames, trade dates, series, ISIN, listing identifiers and OHLCV. Extract outer bulk containers into the appropriate exchange inbox. Verify one day per exchange first and compare source totals and rejections. Process a year at a time with year_report for verified calendars. Older vendor or legacy files need a separately validated mapping and dated masters. Never rename an incompatible file to pass validation. Neither source was purchased or authenticated, and five years of compatible prices were not verified.
