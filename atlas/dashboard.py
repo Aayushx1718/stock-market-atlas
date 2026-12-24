@@ -9,7 +9,7 @@ from pathlib import Path
 from zipfile import BadZipFile
 
 import pandas as pd
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.orm import aliased
 
 from atlas.db import Coverage, Listing, Member, Quote, Source
@@ -135,7 +135,7 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
         coverage = session.get(Coverage, (venue, day)) if day else None
         if coverage:
             available.append(venue)
-        if group_isin:
+        if group_isin and not period_start:
             master = listing_snapshot(session, venue)
         else:
             master = session.get(Source, coverage.master_id) if coverage else listing_snapshot(session, venue, day)
@@ -152,13 +152,13 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
                                              .where(Quote.day == prior)).all())
     members = Member.source_id.in_(master_ids)
     if observed_period:
-        observed = (select(Member.listing_id.label("listing_id"), func.max(Member.source_id).label("source_id"))
+        # Materialize the latest dated membership once, including out-of-order backfills.
+        observed = (select(Member.listing_id, Member.source_id, func.row_number().over(
+                        partition_by=Member.listing_id, order_by=(Source.day.desc(), Source.id.desc())).label("pos"))
                     .join(Source).where(Source.exchange == "BSE", Source.kind == "observed",
-                                        Source.day.between(period_start, day))
-                    .group_by(Member.listing_id).subquery())
-        observed_member = select(observed.c.source_id).where(
-            observed.c.listing_id == Listing.id).correlate(Listing).scalar_subquery()
-        members = members | (Member.source_id == observed_member)
+                                        Source.day.between(period_start, day)).subquery())
+        members = members | tuple_(Member.listing_id, Member.source_id).in_(
+            select(observed.c.listing_id, observed.c.source_id).where(observed.c.pos == 1))
     statement = (select(Listing, Member, Quote, Source.filename).select_from(Listing)
                  .join(Member, Member.listing_id == Listing.id)
                  .outerjoin(Quote, and_(Quote.listing_id == Listing.id, Quote.day == day))

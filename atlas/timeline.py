@@ -301,3 +301,39 @@ if __name__ == "__main__":
         archive(args.archive, args.start, args.end, args.folder, args.apply)
     else:
         print(json.dumps(coverage(), indent=2))
+
+
+@router.get("/atlas-dates.js")
+def date_component():
+    return FileResponse(pages / "dates.js", media_type="application/javascript")
+
+
+@router.get("/api/time-travel/dates")
+def calendar_days(listing_id: int | None = None, live: bool = False):
+    from atlas.db import Coverage
+    from atlas.auto_eod import config_for, PUBLICATION_DELAY
+    now = datetime.now(IST)
+    result = {}
+    with Session(engine("real")) as db:
+        for ex in ("NSE", "BSE"):
+            query = select(Coverage.day).where(Coverage.exchange == ex)
+            if live or listing_id:
+                model = IntradayBar if live else Quote
+                query = select(model.day).join(Listing, Listing.id == model.listing_id).where(Listing.exchange == ex)
+                if listing_id:
+                    query = query.where(model.listing_id == listing_id)
+            days = sorted(db.scalars(query.distinct()))
+            due, closed, opened = [], [], []
+            for year in range(min(2026, now.year), now.year + 1):
+                cal = read_calendar(ex, year)
+                for d in schedule_days(date(year, 1, 1), min(now.date(), date(year, 12, 31))):
+                    window = scheduled_session(d, cal)
+                    if window == ():
+                        closed.append(d.isoformat())
+                    elif window:
+                        opened.append(d.isoformat())
+                        if now >= datetime.combine(d, window[2], IST) + PUBLICATION_DELAY:
+                            due.append(d.isoformat())
+            result[ex] = dict(days=days, closed=closed, opened=opened, due=due,
+                              configured=bool(config_for(ex)[0]))
+    return dict(today=now.date(), venues=result)

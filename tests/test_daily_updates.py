@@ -234,3 +234,26 @@ def test_safe_catchup_and_repeat(workspace):
     assert list(workspace.glob("before-catchup-*.sqlite3"))
     with Session(engine("real")) as db:
         assert db.scalar(select(func.count()).select_from(Quote))==4
+
+
+def test_year_inbox_checkpoint(workspace):
+    from atlas.year_report import run
+    from datetime import date
+    with TestClient(app) as client:
+        client.get("/api/dashboard?dataset=real")
+        job.refresh_master("NSE", NOW)
+        window = (date(2026,1,1), date(2026,12,24))
+        now = NOW.replace(day=24)
+        before = run(*window, now=now)
+        assert len(before) == 486
+        for ex in job.VENUES:
+            dates = {r["day"] for r in before if r["exchange"] == ex}
+            assert {"2026-02-01", "2026-11-08"} <= dates
+            assert "2026-01-26" not in dates
+        first = run(*window, batch=1, apply=True, now=now)
+        assert sum(r["quotes"] for r in first) == 4
+        assert run(*window, batch=1, apply=True, now=now) == first
+        folder = workspace/"history-checkpoints"
+        assert len(list(folder.glob("*.sqlite3"))) == 1
+        for checkpoint in folder.glob("*.json"):
+            assert len(json.loads(checkpoint.read_text())["2026-12-03"]["sha256"]) == 64

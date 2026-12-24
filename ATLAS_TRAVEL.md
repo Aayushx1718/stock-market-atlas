@@ -64,3 +64,35 @@ The optional Kite Connect worker collects completed 1-minute or 5-minute candles
 Run python -m atlas.live_bars and verify live-bars-status.json. Use scripts/register-intraday.ps1 for a separate one-minute scheduled check. Verify Stock Market Atlas Intraday in Task Scheduler. Default display begins at 09:30 IST with the first completed bar after that time. Full session begins at 09:15 on regular days. The close baseline uses the previous stored daily close. Special sessions follow the calendar. No tick stream, token renewal or subscription is included.
 
 Run python -m pytest -q with the project virtual environment and an isolated data folder for regression testing.
+
+## Original waterfall and full-year inventory
+
+Use start-atlas-existing.cmd with the packaged UI. The server integrates the range component into the versioned AtlasTravel JavaScript module. The older frontend/src build differs. Do not rebuild it over the installed UI. When changing the packaged asset, update atlas/market_ui.py and rerun browser tests.
+
+In Market View choose Full history, Single day, Custom range or a preset. Apply single and custom dates. Reset follows the latest available history. Presets end at the latest import. Calendar colours mark actual imported dates, known missing sessions, closures and unverified days. Missing endpoints use the first and last observations within the interval. Exchange coverage counts a day with any accepted prices. Stocks may have fewer observations. Selecting All exchanges keeps the original linked ISIN groups. Filter by exchange for separate rankings.
+
+The 2026 NSE exceptions include the February 1 budget session (CMTR72349) and November 8 Muhurat session (CMTR76941). Compare local calendar overrides before importing. The bundled calendars yield 243 scheduled sessions per exchange through December 24. That day requires published finals. A calendar alone cannot establish publication.
+
+~~~powershell
+Set-Location "$HOME\stock-market-atlas"
+$py = '.\.venv\Scripts\python.exe'
+$period = @('--start','2026-01-01','--end','2026-12-24')
+& $py -m atlas.year_report @period --csv "$env:TEMP\Atlas-$(Get-Date -Format yyyyMMdd-HHmmss).csv"
+# Only after checking the audit, backups, authorized source and applicable historical masters
+& $py -m atlas.year_report @period --apply --batch 10
+& $py -m atlas.year_report @period
+~~~
+
+The first and last commands read the existing database. Repeat the middle command for the next batch after reviewing the output. Up to 25 final files per exchange per run. Existing priced dates, unknown sessions and closures are skipped. Pending files can be retried. The first apply saves a private SQLite snapshot under history-checkpoints in the active data directory. Per-exchange JSON records the cursor, retry time, original filename, source mode, digest and check time. Verify the provenance of inbox files independently. A digest checks content consistency only. Review partial imports in Data Coverage before drawing conclusions. Stop on access or identity errors. Correct the source before retrying.
+
+Use one historical importer at a time outside the daily job window. It commits one file at a time, never holds a transaction over a network request and leaves the daily job cursor alone. Windows tasks require an available, signed-in computer. Logon triggers restart the checks. EOD looks back up to 31 days from the configured start, prioritizing a newly eligible current session. Use the year report for longer outages. Intraday checks recover only the current session through 15 minutes after its close. Review actual timestamps and provider access after any outage.
+
+~~~powershell
+$d = if ($env:ATLAS_DATA_DIR) { $env:ATLAS_DATA_DIR } else { Join-Path $PWD 'data' }
+Get-ScheduledTask -TaskName 'Stock Market Atlas*' | ForEach-Object {
+    $_ | Select-Object TaskName,State,Actions,Triggers
+    $_ | Get-ScheduledTaskInfo | Select-Object LastRunTime,LastTaskResult,NextRunTime
+}
+& $py -m atlas.auto_eod --status
+Get-Content (Join-Path $d 'live-bars-status.json') -ErrorAction SilentlyContinue
+~~~

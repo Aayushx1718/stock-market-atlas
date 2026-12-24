@@ -7,22 +7,22 @@
 <h1>Stock Time Travel</h1><p class="muted">Explore recorded prices alongside dated filings and headlines. Raw prices are unadjusted for splits, dividends and other corporate actions.</p>
 <div class="tabs"><button id="past">Price history</button><button id="market">Market range</button><button id="live">Intraday</button></div>
 <div class="panel"><div class="bar"><input type="search" id="query" aria-label="Search stocks" placeholder="Company, symbol, code or ISIN"><select id="venue" aria-label="Exchange"><option value="">Both exchanges</option><option>NSE</option><option>BSE</option></select><button id="find" class="go">Search</button></div>
-<div id="dates" class="bar actions" style="margin-top:14px" hidden><label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label><button id="latest">Latest</button><button id="apply" class="go">Show range</button></div>
+<div id="dates" class="bar actions" style="margin-top:14px" hidden><label>From<input type="hidden" id="from"></label><label>To<input type="hidden" id="to"></label><button id="latest">Latest</button><button id="apply" class="go">Show range</button></div>
 <div id="results"></div><div id="rangeList" class="scroll"></div><div id="pages" class="bar"></div></div>
 <p role="status" id="message"></p>
 <section id="detail" hidden><div class="panel">
 <div id="identity" class="tag"></div><h2 id="company"></h2>
 <div class="bar actions" id="filters"><div id="periods" class="bar"><button data-n="3">3M</button><button data-n="6">6M</button><button data-n="12">1Y</button><button data-n="60">5Y</button></div>
-<label id="asLabel">As of<input type="date" id="asof"></label><button id="now">Today</button><button id="full" hidden>Full session</button></div>
+<label id="asLabel">As of<input type="hidden" id="asof"></label><button id="now">Today</button><button id="full" hidden>Full session</button></div>
 <p id="basis" class="muted"></p><div id="summary" class="stats"></div><div id="chart"></div>
 <div class="bar"><label>Observation <select id="point"></select></label><span id="selected"></span></div>
 <div id="gaps" class="muted"></div></div>
 <div class="grid" id="context"><section class="panel"><h2>News &amp; filings</h2><p class="muted">Nearest dates first. A nearby event does not establish why a price moved.</p><div id="events"></div></section>
 <section class="panel"><h2>Published company details</h2><p class="muted" id="cutoff"></p><div id="facts"></div></section></div>
 <details class="panel"><summary>View OHLCV records</summary><div class="scroll" id="raw"></div></details></section>
-<section id="coverage" class="panel"><h2>Data coverage</h2><div class="grid" id="counts"></div><small>Trading calendar dates are independent of stored prices. Missing sessions may reflect a listing date, suspension, no trade or unavailable files.</small></section>
+<section id="coverage" class="panel"><h2>Data coverage</h2><details><summary>Set up missing sessions</summary>In the project folder, run <code>python -m atlas.timeline</code> with the Atlas virtual environment. Use <code>python -m atlas.setup_eod --inbox NSE BSE</code> for a new local source. Place authorized final files in eod-inbox/NSE or eod-inbox/BSE under the active data directory. See ATLAS_TRAVEL.md for the year audit and scheduler.</details><div class="grid" id="counts"></div><small>Trading calendar dates are independent of stored prices. Missing sessions may reflect a listing date, suspension, no trade or unavailable files.</small></section>
 <p class="muted">Historical research only. Forecasts are separate. Past returns do not predict future results.</p>
-</main><script>
+</main><script src="/atlas-dates.js"></script><script>
 const $=id=>document.getElementById(id), params=new URLSearchParams(location.search)
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const fmt=(v,d=2)=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:d})
@@ -57,7 +57,8 @@ function switchTo(next){
   latest()
   if(params.has('from')){$('from').value=params.get('from');$('to').value=params.get('to')}
  }
- $('asof').value=iso();$('asof').max=iso()
+ $('asof').value=mode==='live'?iso():counts.filter(c=>!stock||stock.exchange===c.exchange).map(c=>c.latest).filter(Boolean).sort().at(-1)||''
+ $('now').textContent=mode==='live'?'Today':'Latest'
  if(next==='market'||!stock)search()
  else {clearList();load()}
 }
@@ -68,6 +69,7 @@ async function search(){
  const p=new URLSearchParams({q:$('query').value,exchange:$('venue').value,offset:off})
  const range=mode==='market'
  if(range){
+  if($('from').value>$('to').value){$('message').textContent='From must precede To';return}
   if(!$('from').value||!$('to').value){$('message').textContent='Choose From and To dates. No prices are assumed.';return}
   p.set('since',$('from').value);p.set('until',$('to').value)
  }
@@ -168,7 +170,29 @@ $('query').oninput=()=>{clearTimeout(timer);timer=setTimeout($('find').onclick,3
 $('venue').onchange=()=>{if(mode==='market')latest();$('find').click()}
 $('latest').onclick=async()=>{await coverage();latest();$('find').click()}
 $('asof').onchange=()=>load()
-$('now').onclick=()=>{$('asof').value=iso();load()}
+$('now').onclick=async()=>{
+ const info=await AtlasDates.read(stock?.exchange,stock?.id,mode==='live')
+ $('asof').value=mode==='live'?iso():info.days.at(-1)||''
+ load()
+}
+for(const id of ['from','to','asof']){
+ const field=$(id),button=document.createElement('button')
+ button.className='at-date'
+ button.setAttribute('aria-haspopup','dialog')
+ field.after(button)
+ const sync=()=>button.textContent=AtlasDates.fmt(field.value)
+ new MutationObserver(sync).observe(field,{attributes:true,attributeFilter:['value']})
+ sync()
+ button.onclick=async()=>{
+  try{
+   const info=await AtlasDates.read(mode==='market'?$('venue').value:stock?.exchange,mode==='market'?null:stock?.id,mode==='live')
+   AtlasDates.pick(info,field.value,d=>{
+    field.value=d
+    if(id==='asof')load()
+   })
+  }catch(e){error(e)}
+ }
+}
 $('full').onclick=()=>{full=!full;load()}
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{months=+b.dataset.n;load()})
 window.onresize=()=>{if(!$('detail').hidden&&data?.rows.length)draw(+$('point').value)}

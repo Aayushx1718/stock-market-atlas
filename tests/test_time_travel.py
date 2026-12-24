@@ -226,3 +226,31 @@ def test_disabled_source_and_wrong_provider_identity(sandbox,monkeypatch):
     result=live_bars.run(NOW,httpx.MockTransport(feed),lambda _:None)
     assert result["failed"]==["NSE:ASHA"]
     assert not result["inserted"]
+
+
+def test_waterfall_range(sandbox):
+    rows = add_history(sandbox)
+    first, second, third = [r["date"] for r in rows]
+    with TestClient(app) as client:
+        assert "function AtlasRange" in client.get("/atlas-market.js").text
+        assert 'type="date"' not in client.get("/stock-time-travel").text
+        assert "Imported EOD range" not in client.get("/atlas-nav.js").text
+        dates = client.get("/api/time-travel/dates").json()["venues"]
+        assert first in dates["NSE"]["days"] and first not in dates["BSE"]["days"]
+        url = "/api/research/waterfall?dataset=real&paged=true&daily_view=period&exchange="
+        full = client.get(url+"NSE").json()
+        assert full["axis_days"] == [first, second, third, "2026-12-03"]
+        assert client.get(url+"BSE").json()["axis_days"] == ["2026-12-03"]
+        assert client.get(url+f"NSE&since={third}&day={first}").status_code == 422
+        assert client.get(url+f"BSE&day={third}").status_code == 404
+        sub = url+f"NSE&since={second}&day={third}"
+        for suffix in ("", "&table=true"):
+            frame = client.get(sub+suffix).json()
+            assert frame["axis_days"] == [second, third]
+            stock = next(x for x in frame["movers"] if x["symbol"]=="ASHA")
+            assert int(stock["volume"]) == sum(int(r["volume"]) for r in rows[1:])
+            assert stock["change"] == pytest.approx((float(rows[2]["close"])/float(rows[1]["close"])-1)*100)
+            if not suffix:
+                assert [p["timestamp"] for p in stock["trace"]] == [second, third]
+        hist = client.get(f"/api/research/history/{asset()}?dataset=real&since={second}&through={third}").json()
+        assert [p["day"] for p in hist["month"]] == [second, third]

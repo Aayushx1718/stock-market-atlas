@@ -28,8 +28,10 @@ def auxiliary(dataset, name):
         return list(csv.DictReader(stream))
 
 
-def history(session, listing_id, through=None):
+def history(session, listing_id, through=None, since=None):
     statement = select(Quote).where(Quote.listing_id == listing_id)
+    if since:
+        statement = statement.where(Quote.day >= since.isoformat())
     if through:
         statement = statement.where(Quote.day <= through)
     return [{"day": row.day, "open": float(row.open), "high": float(row.high),
@@ -52,7 +54,7 @@ def index_series(dataset):
 
 
 @router.get("/history/{listing_id}")
-def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | None = None, popup: bool = False):
+def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | None = None, popup: bool = False, since: date | None = None):
     with Session(engine(dataset)) as session:
         listing = session.get(Listing, listing_id)
         if not listing:
@@ -60,13 +62,15 @@ def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | No
         category = classifications(dataset).get((listing.exchange, listing.key), {})
         dates = session.scalars(select(Coverage.day).distinct().order_by(Coverage.day.desc())).all()
         end = through or (date.fromisoformat(dates[0]) if dates else None)
-        bars = history(session, listing_id, end.isoformat() if end else None)
-        start = month_before(end) if end else None
+        if since and (not end or since > end or since.year < 1900 or end.year > date.today().year + 1):
+            raise HTTPException(422, "Invalid history range")
+        bars = history(session, listing_id, end.isoformat() if end else None, since)
+        start = since or month_before(end) if end else None
         month = [bar for bar in bars if start and start.isoformat() <= bar["day"]]
         observed = {bar["day"] for bar in month}
         expected = set()
         if start and dataset == "real":
-            calendars = {year: read_calendar(listing.exchange, year) for year in {start.year, end.year}}
+            calendars = {year: read_calendar(listing.exchange, year) for year in range(start.year, end.year + 1)}
             expected = {day.isoformat() for day in schedule_days(start, end)
                         if scheduled_session(day, calendars[day.year])}
         reference = None
@@ -105,7 +109,7 @@ def session_coverage(dataset: Dataset = "real", through: date | None = None):
     rows = []
     for exchange in ("NSE", "BSE"):
         calendars = {year: read_calendar(exchange, year) if dataset == "real" else None
-                     for year in {start.year, end.year}}
+                     for year in range(start.year, end.year + 1)}
         for day in schedule_days(start, end):
             stamp = day.isoformat()
             key = exchange, stamp
@@ -355,6 +359,12 @@ def daily_close_trends(session, day, movers, focus, start=None):
     for exchange, stamp in session.execute(select(Coverage.exchange, Coverage.day)
                                            .where(Coverage.day.between(start, day))):
         previous_days[exchange].add(stamp)
+    from bisect import bisect_right
+    begin = date.fromisoformat(start)
+    for venue, stamps in previous_days.items():
+        calendars = {y: read_calendar(venue, y) for y in range(begin.year, end.year + 1)}
+        stamps.update(d.isoformat() for d in schedule_days(begin, end) if scheduled_session(d, calendars[d.year]))
+        previous_days[venue] = sorted(stamps)
     observations = defaultdict(list)
     query = (select(Quote, Listing.exchange).join(Listing, Listing.id == Quote.listing_id)
              .where(Quote.listing_id.in_(listing_ids), Quote.day.between(start, day)).order_by(Quote.day))
@@ -367,7 +377,7 @@ def daily_close_trends(session, day, movers, focus, start=None):
         prior = None
         for quote, venue in quotes:
             close = float(quote.close)
-            gap = bool(prior and any(prior < stamp < quote.day for stamp in previous_days[venue]))
+            gap = bool(prior and bisect_right(previous_days[venue], prior) < bisect_right(previous_days[venue], quote.day) - 1)
             points.append({"timestamp": quote.day, "value": (close / baseline - 1) * 100, "price": close, "gap": gap})
             prior = quote.day
         traces[listing_id] = points
@@ -387,18 +397,26 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
               size: Annotated[int, Query(ge=1, le=100)] = 50,
               segment: Literal["Mainboard", "SME"] | None = None,
               movement: Literal["gainers", "losers", "flat"] | None = None,
-              daily_view: Literal["period", "single"] | None = None, table: bool = False):
+              daily_view: Literal["period", "single"] | None = None, table: bool = False, since: date | None = None):
     per_side = 12 if density == "expanded" else 5
     day_text = day.isoformat() if day else None
     metadata = classifications(dataset)
     if dataset == "real" and not intraday_only:
         with Session(engine(dataset)) as session:
-            if daily_view == "period" and not day_text:
-                latest = select(func.max(Coverage.day))
+            period_start = None
+            if daily_view == "period":
+                if day and since and since > day:
+                    raise HTTPException(422, "From must precede To")
+                bounds = select(func.min(Coverage.day), func.max(Coverage.day))
                 if exchange:
-                    latest = latest.where(Coverage.exchange == exchange)
-                day_text = session.scalar(latest)
-            period_start = month_before(date.fromisoformat(day_text)).isoformat() if daily_view == "period" and day_text else None
+                    bounds = bounds.where(Coverage.exchange == exchange)
+                if since:
+                    bounds = bounds.where(Coverage.day >= since.isoformat())
+                if day:
+                    bounds = bounds.where(Coverage.day <= day_text)
+                period_start, day_text = session.execute(bounds).one()
+                if not period_start and (since or day):
+                    raise HTTPException(404, "No imported sessions in this range")
             data = eod_dashboard(session, dataset, day_text, exchange, q, sort, descending, page, size if paged else 12,
                                  classifications=metadata, sector=sector, movers_per_side=per_side,
                                  group_isin=paged, segment=segment, movement=movement, prioritize_exact=paged,
@@ -408,6 +426,8 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
             start = data["day"] if daily_view == "single" else period_start
             traces, first, last = ({}, None, None) if table else daily_close_trends(
                 session, data["day"], priced, focus, start)
+            if period_start:
+                first, last = period_start, day_text
             axis_days = sorted(session.scalars(
                 select(Coverage.day).distinct().where(
                     Coverage.day.between(first, last), *((Coverage.exchange == exchange,) if exchange else ())

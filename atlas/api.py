@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
@@ -336,11 +336,17 @@ def health():
 
 frontend = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 if frontend.is_dir():
+    @app.get("/atlas-market.js", include_in_schema=False)
+    def market_module():
+        from atlas.market_ui import market_script
+        return Response(market_script(frontend), media_type="application/javascript")
+
     @app.get("/", include_in_schema=False)
     @app.get("/index.html", include_in_schema=False)
     @app.get("/workspace/", include_in_schema=False)
     def workspace_page():
         html = (frontend / "index.html").read_text(encoding="utf-8")
-        return HTMLResponse(html.replace("</head>", '<script defer src="/atlas-nav.js"></script></head>'))
+        html = html.replace('/assets/index-DzPcVNUc.js', '/atlas-market.js')
+        return HTMLResponse(html.replace('<script type="module"', '<script src="/atlas-dates.js"></script><script type="module"').replace("</head>", '<script defer src="/atlas-nav.js"></script></head>'))
 
     app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
