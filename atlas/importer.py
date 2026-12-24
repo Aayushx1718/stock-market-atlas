@@ -137,7 +137,7 @@ def daily_values(row):
     return prices, volume
 
 
-def daily_row(session, source, expected, seen, row):
+def daily_row(session, source, expected, seen, row, prior):
     key = row["key"]
     if iso_day(row["date"]) != source.day:
         raise ValueError("Row date differs from the requested trade date")
@@ -147,7 +147,7 @@ def daily_row(session, source, expected, seen, row):
     prices, volume = daily_values(row)
     if listing_id in seen:
         raise ValueError("Duplicate quote row in this file")
-    previous = session.get(Quote, (listing_id, source.day))
+    previous = prior.get(listing_id)
     if previous and (previous.volume != volume or any(Decimal(getattr(previous, field)) != value
                      for field, value in prices.items())):
         raise ValueError("Conflicting quote already imported for this listing and date")
@@ -241,7 +241,15 @@ def import_file(path, *, exchange, kind, day, dataset="real", config=None,
             expected = dict(session.execute(select(Listing.key, Listing.id).join(Member)
                             .where(Member.source_id == coverage.master_id)).all())
             seen = set()
-        accepted = rejected = 0
+        if require_quotes and kind == "daily":
+            if "ISIN" not in headers:
+                raise ValueError("Missing ISIN column in final file")
+            isins = dict(session.execute(select(Listing.key, Listing.isin).where(
+                Listing.exchange == exchange)).all())
+        if kind == "daily":
+            prior = {q.listing_id: q for q in session.scalars(select(Quote).join(Listing).where(
+                Quote.day == day, Listing.exchange == exchange))}
+        accepted = rejected = conflicts = 0
         for cells in reader:
             if not cells or all(not cell.strip() for cell in cells):
                 continue
@@ -256,12 +264,17 @@ def import_file(path, *, exchange, kind, day, dataset="real", config=None,
                 if kind == "master":
                     master_row(session, source, existing, (seen, seen_isins), row, segments)
                 else:
-                    daily_row(session, source, expected, seen, row)
+                    if require_quotes and key in expected and isins.get(key) and cells[headers.index("ISIN")].strip() != isins[key]:
+                        conflicts += 1
+                        raise ValueError(f"ISIN mismatch for {exchange} {key}. Check the listing master.")
+                    daily_row(session, source, expected, seen, row, prior)
                 accepted += 1
             except ValueError as error:
                 session.add(Rejection(source_id=source.id, row_number=reader.line_num,
                                       key=key, reason=str(error)))
                 rejected += 1
+        if conflicts and conflicts * 20 >= accepted + conflicts:
+            raise ValueError("ISIN mismatch on at least 5% of matched rows. Check the master.")
         if require_quotes and not accepted:
             raise ValueError("No matched eligible quotes. Check the final file and exchange listing master.")
         if kind == "master" and (rejected or not accepted):

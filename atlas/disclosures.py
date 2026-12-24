@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from atlas.db import Listing, Quote, engine
+from atlas.db import Listing, Quote, Source as QuoteSource, engine
 from atlas.research import classifications
 
 router = APIRouter(prefix="/api/disclosures")
@@ -424,7 +424,9 @@ def stock(listing_id: int, dataset: Literal["real", "demo"] = "real"):
         companies = catalog_or_error()[0] if dataset == "real" else {}
         company = companies.get(listing.isin)
         return {"company": company, "evidence": evidence(company) if company else [],
-                "quote": {"close": quote.close, "day": quote.day} if quote else None,
+                "quote": {"day": quote.day, "open": quote.open, "high": quote.high, "low": quote.low,
+                          "close": quote.close, "volume": quote.volume,
+                          "file": session.get(QuoteSource, quote.source_id).filename} if quote else None,
                 "sector": company.sector if company else metadata.get("sector"),
                 "listings": session.scalar(select(func.count()).select_from(Listing)),
                 "fundamentals_issuers": sum(bool(item.statements) for item in companies.values()),

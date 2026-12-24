@@ -1,5 +1,7 @@
 # Stock Market Atlas
 
+See [Stock Time Travel and automatic updates](ATLAS_TRAVEL.md) for the current calendar, range controls, data sources and Windows tasks. Existing installations can use `start-atlas-existing.cmd` to preserve the packaged UI.
+
 Milestone 1 is a file-based equity research app built with FastAPI, SQLAlchemy, SQLite, and React with TypeScript. Equity Explorer searches exchange listings, Listing Compare shows same-date NSE and BSE quotes side by side, and Data Coverage audits the daily imports. Demo fixtures and imported exchange files use separate databases.
 
 ## Windows PowerShell

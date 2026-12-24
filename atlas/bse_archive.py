@@ -60,7 +60,7 @@ def parse_daily(payload, day, identities):
         isin = row["ISIN"].strip()
         if ISIN.fullmatch(isin):
             identities[key].add(isin)
-        accepted.append(dict(key=key, symbol=row["TckrSymb"].strip() or key,
+        accepted.append(dict(key=key, row_number=reader.line_num, symbol=row["TckrSymb"].strip() or key,
                              company=row["FinInstrmNm"].strip() or key, volume=volume,
                              **{field: format(value, "f") for field, value in prices.items()}))
     if not accepted:
@@ -135,7 +135,7 @@ def append_bundle(path):
     print(f"ABB (BSE 500002), {max(sessions)}: {sessions[max(sessions)][-1]:.2f}")
 
 
-def append_sessions(sessions, identities, *, backup_first=True):
+def append_sessions(sessions, identities, *, backup_first=True, strict_identity=False):
     root = Path(os.environ.get("ATLAS_DATA_DIR", "data")).resolve()
     database = root / "real.sqlite3"
     raw = root / "raw" / "bse"
@@ -171,6 +171,15 @@ def append_sessions(sessions, identities, *, backup_first=True):
                         raise ValueError(f"Existing ABB quote did not verify for {day}")
                 results.append((day, previous.accepted, len(rejected), 0, "already imported"))
                 continue
+            if strict_identity:
+                conflicts = [r for r in accepted if r["key"] in existing and existing[r["key"]].isin
+                             and identities[r["key"]] != {existing[r["key"]].isin}]
+                if len(conflicts) * 20 >= len(accepted):
+                    raise ValueError("BSE ISIN mismatch on at least 5% of eligible rows. Check the master.")
+                excluded = {r["key"] for r in conflicts}
+                accepted = [r for r in accepted if r["key"] not in excluded]
+                rejected = rejected + [dict(key=r["key"], row_number=r["row_number"],
+                                            reason="BSE ISIN mismatch. Review corporate actions.") for r in conflicts]
             observed = Source(signature="snapshot:" + signature, exchange="BSE", kind="observed",
                               day=day, filename=raw_names[day], imported_at=stamp.isoformat())
             daily = Source(signature=signature, exchange="BSE", kind="daily", day=day,
@@ -187,6 +196,8 @@ def append_sessions(sessions, identities, *, backup_first=True):
                     missing.append(listing)
                 else:
                     listing = existing[key]
+                    if strict_identity and listing.isin and stable != listing.isin:
+                        raise ValueError(f"BSE ISIN mismatch for {key}. Review the master and corporate actions.")
                     if listing.id not in protected:
                         if stable and not listing.isin:
                             listing.isin = stable

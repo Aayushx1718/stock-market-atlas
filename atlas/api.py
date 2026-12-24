@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
+from atlas.timeline import router as timeline_router
 from atlas.auth import protect_workspace, router as auth_router
 from atlas.auto_eod import router as auto_eod_router
 from atlas.dashboard import eod_dashboard, official_file, staged_peer
@@ -48,6 +49,7 @@ async def lifespan(_app):
 app = FastAPI(title="Stock Market Atlas", lifespan=lifespan)
 app.middleware("http")(protect_workspace)
 app.include_router(auth_router)
+app.include_router(timeline_router)
 app.include_router(research_router)
 app.include_router(auto_eod_router)
 app.include_router(market_calendar_router)
@@ -334,8 +336,11 @@ def health():
 
 frontend = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 if frontend.is_dir():
+    @app.get("/", include_in_schema=False)
+    @app.get("/index.html", include_in_schema=False)
     @app.get("/workspace/", include_in_schema=False)
     def workspace_page():
-        return FileResponse(frontend / "index.html")
+        html = (frontend / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(html.replace("</head>", '<script defer src="/atlas-nav.js"></script></head>'))
 
     app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")

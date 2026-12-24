@@ -1,0 +1,66 @@
+# Stock Time Travel and automatic updates
+
+Use the same Windows account, project directory and persistent ATLAS_DATA_DIR as the server. The default data folder is data under the project root. Back up the actual data directory before importing. Keep credentials, private databases, raw files and backups out of Git.
+
+## Existing installation
+
+Run these checks in PowerShell from the project root. The timeline and catch-up reports read the existing Imported database without writing to it. Replace the example dates as needed.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+$d = if ($env:ATLAS_DATA_DIR) { $env:ATLAS_DATA_DIR } else { Join-Path $PWD 'data' }
+if (!(Test-Path (Join-Path $d 'real.sqlite3'))) { throw 'Check ATLAS_DATA_DIR' }
+& $py -m atlas.timeline
+& $py -m atlas.auto_eod --status
+& $py -m atlas.catch_up --start 2026-12-08 --end 2026-12-24
+```
+
+The bundled NSE and BSE trading calendars extend through 31 December 2027. Local calendars take precedence. The special session on 29 October 2027 stays unknown pending verified hours. Calendars do not supply prices.
+
+## Data sources and catch-up
+
+Preserve an existing auto-eod.json. For a new configuration only, choose one command below. HTTPS requires the right to automate downloads and access historical final files. Confirm exchange templates and limits with the provider. Inbox mode requires authorized file delivery by the operator or another service.
+
+```powershell
+& $py -m atlas.setup_eod --inbox NSE BSE
+# Alternative for authorized automated HTTPS access
+& $py -m atlas.setup_eod --authorized-https NSE BSE
+```
+
+Use original final cash-equity UDiFF CSV or single-member CSV ZIP files in eod-inbox/NSE and eod-inbox/BSE beneath the active data folder. Preserve original BhavCopy filenames. Publish completed transfers by renaming temporary files. NSE requires an applicable listing master. For initial setup with verified EQUITY_L.csv and SME_EQUITY_L.csv use atlas.setup_eod --nse-originals FOLDER --downloaded-on YYYY-MM-DD with the actual download date. Effective dates remain unknown until supplied. With master_inbox enabled, put complete dated master-YYYY-MM-DD.csv snapshots in the exchange inbox. Include key,symbol,company,isin,segment with both Mainboard and SME. BSE can store observed quotes without claiming complete listing coverage.
+
+Stop concurrent imports before applying a catch-up. This command creates a SQLite backup, skips priced dates and known closures and limits each run to 31 calendar days. Inspect rejected rows and partial coverage separately. Retry after correcting missing files or access problems. Respect provider rate limits. A scheduled session is eligible only after its close plus 30 minutes. Only a validated published final supplies prices.
+
+```powershell
+& $py -m atlas.catch_up --start 2026-12-08 --end 2026-12-24 --apply
+& $py -m atlas.timeline
+& $py -m atlas.catch_up --start 2026-12-08 --end 2026-12-24
+```
+
+For older authorized local files use python -m atlas.timeline --archive NSE --start YYYY-MM-DD --end YYYY-MM-DD --folder FOLDER, then repeat with --apply after checking the candidates. Process BSE separately. Extract outer archives first. This accepts up to 1,830 days. Check listing identity changes and calendar gaps. Historical eligibility cannot be established from an undated master.
+
+## Daily checks on Windows
+
+```powershell
+& $py -m atlas.auto_eod
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\register-daily.ps1
+Get-ScheduledTask -TaskName 'Stock Market Atlas EOD' | Select-Object -ExpandProperty Actions
+Get-ScheduledTaskInfo -TaskName 'Stock Market Atlas EOD'
+Get-Content (Join-Path $d 'auto-eod.log') -Tail 15
+```
+
+The registration script preserves an existing task. Verify its action, user, data path and last result. New tasks run every 30 minutes and at logon while signed in. The browser and web server may be closed. A new source starts today. Daily jobs check one eligible day per exchange per run within a rolling 31-day window. Review the status and log for publication delays and permission failures. The news task is separate.
+
+## Research and optional intraday bars
+
+Start the existing server with start-atlas-existing.cmd. Open /stock-time-travel or select Stock Time Travel in the sidebar. Market View also offers From and To dates. Each exchange listing has separate raw, unadjusted prices. Period returns compare first and last observed closes. Daily changes reference the previous stored close. Confirm dates and gaps before interpreting returns. News needs verified listing associations and HTTPS links. Dated company reports require reviewed disclosure bundles. Event timing does not establish causality.
+
+The optional Kite Connect worker collects completed 1-minute or 5-minute candles for up to 30 configured listings. Review [provider access](https://kite.trade/docs/connect/v3/historical/) and [rate limits](https://kite.trade/docs/connect/v3/exceptions/). Provide ATLAS_KITE_API_KEY and ATLAS_KITE_ACCESS_TOKEN privately to the task account, following provider renewal requirements. Never put tokens in source files or logs. Create live-bars.json under the active data directory only with authorization. Replace the example with verified listing identities.
+
+```json
+{"provider":"kite","authorized":true,"interval":5,"listings":[{"exchange":"NSE","key":"RELIANCE","isin":"INE002A01018"}]}
+```
+
+Run python -m atlas.live_bars and verify live-bars-status.json. Use scripts/register-intraday.ps1 for a separate one-minute scheduled check. Verify Stock Market Atlas Intraday in Task Scheduler. Default display begins at 09:30 IST with the first completed bar after that time. Full session begins at 09:15 on regular days. The close baseline uses the previous stored daily close. Special sessions follow the calendar. No tick stream, token renewal or subscription is included.
+
+Run python -m pytest -q with the project virtual environment and an isolated data folder for regression testing.

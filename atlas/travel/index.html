@@ -1,0 +1,177 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stock Time Travel · Stock Market Atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e171b;color:#edf5f4;font:15px/1.5 system-ui,sans-serif;color-scheme:dark;--mint:#60e1bf;--muted:#a4b6bb;--line:#2c3b41}main{max-width:1230px;margin:auto;padding:24px 4vw 64px}header,.bar,.tabs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:20px}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.04em;margin:23px 0 3px}h2{font-size:20px;margin:0 0 12px}h3{margin:0;font-size:16px}p{margin:5px 0 14px}small,.muted,label{color:var(--muted);font-size:13px}a,.up{color:var(--mint)}.down{color:#ffab9f}a{text-decoration:none}a:hover{text-decoration:underline}input,button,select{border:1px solid #395157;border-radius:9px;padding:10px 13px;color:#ebf5f4;background:#19292f;font:inherit;max-width:100%;min-width:0}input[type=search]{flex:1;min-width:180px}button,select{cursor:pointer}button:hover,button:focus-visible{border-color:var(--mint)}button[aria-pressed=true],.go{background:var(--mint);color:#09231e;font-weight:650}.tabs{margin:20px 0}.panel{background:#162228;border:1px solid var(--line);padding:20px;border-radius:16px;margin:14px 0;min-width:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:14px;margin:20px 0}.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.result{display:flex;justify-content:space-between;text-align:left;align-items:center;gap:8px;width:100%;margin:6px 0;padding:12px}.result span{min-width:0;overflow-wrap:anywhere}.result small{display:block}.tag{color:var(--mint);letter-spacing:.09em;text-transform:uppercase;font-size:12px;font-weight:700}.event{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.event a{display:block;margin:5px 0}.near{border-left:3px solid #f7c872;padding-left:12px}.scroll{overflow:auto;max-height:380px}table{border-collapse:collapse;white-space:nowrap;font-size:14px;width:100%;font-variant-numeric:tabular-nums}td,th{padding:9px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:#203239;color:#c4d5d6}svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}summary{cursor:pointer;color:var(--mint)}[hidden]{display:none!important}#message{color:#fac884}#chart{margin:10px 0}.bar label input{display:block;margin-top:4px}.actions{align-items:end}#rangeList button{padding:6px}#company{overflow-wrap:anywhere}button:disabled{opacity:.4;cursor:default}#coverage{margin-top:22px}#coverage article{padding:12px 0}.muted strong{color:white}@media(max-width:580px){main{padding:16px 12px 38px}.panel{padding:13px}.grid{gap:0}.tabs button{font-size:13px;padding:9px}.bar{gap:6px}.bar label{flex:1;min-width:125px}.bar label input{font-size:13px;width:100%;padding:8px}.stats b{font-size:17px}header{font-size:13px}.stats{grid-template-columns:1fr 1fr}input,select,button{font-size:14px;padding:9px}}
+</style></head>
+<body><main>
+<header><a href="/">← Stock Market Atlas</a><span class="tag">Imported data · IST</span></header>
+<h1>Stock Time Travel</h1><p class="muted">Explore recorded prices alongside dated filings and headlines. Raw prices are unadjusted for splits, dividends and other corporate actions.</p>
+<div class="tabs"><button id="past">Price history</button><button id="market">Market range</button><button id="live">Intraday</button></div>
+<div class="panel"><div class="bar"><input type="search" id="query" aria-label="Search stocks" placeholder="Company, symbol, code or ISIN"><select id="venue" aria-label="Exchange"><option value="">Both exchanges</option><option>NSE</option><option>BSE</option></select><button id="find" class="go">Search</button></div>
+<div id="dates" class="bar actions" style="margin-top:14px" hidden><label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label><button id="latest">Latest</button><button id="apply" class="go">Show range</button></div>
+<div id="results"></div><div id="rangeList" class="scroll"></div><div id="pages" class="bar"></div></div>
+<p role="status" id="message"></p>
+<section id="detail" hidden><div class="panel">
+<div id="identity" class="tag"></div><h2 id="company"></h2>
+<div class="bar actions" id="filters"><div id="periods" class="bar"><button data-n="3">3M</button><button data-n="6">6M</button><button data-n="12">1Y</button><button data-n="60">5Y</button></div>
+<label id="asLabel">As of<input type="date" id="asof"></label><button id="now">Today</button><button id="full" hidden>Full session</button></div>
+<p id="basis" class="muted"></p><div id="summary" class="stats"></div><div id="chart"></div>
+<div class="bar"><label>Observation <select id="point"></select></label><span id="selected"></span></div>
+<div id="gaps" class="muted"></div></div>
+<div class="grid" id="context"><section class="panel"><h2>News &amp; filings</h2><p class="muted">Nearest dates first. A nearby event does not establish why a price moved.</p><div id="events"></div></section>
+<section class="panel"><h2>Published company details</h2><p class="muted" id="cutoff"></p><div id="facts"></div></section></div>
+<details class="panel"><summary>View OHLCV records</summary><div class="scroll" id="raw"></div></details></section>
+<section id="coverage" class="panel"><h2>Data coverage</h2><div class="grid" id="counts"></div><small>Trading calendar dates are independent of stored prices. Missing sessions may reflect a listing date, suspension, no trade or unavailable files.</small></section>
+<p class="muted">Historical research only. Forecasts are separate. Past returns do not predict future results.</p>
+</main><script>
+const $=id=>document.getElementById(id), params=new URLSearchParams(location.search)
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const fmt=(v,d=2)=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:d})
+const money=v=>v==null?'—':'₹'+fmt(v,4), pct=v=>v==null?'—':('<span class="'+(v<0?'down':'up')+'">'+(v>0?'+':'')+fmt(v)+'%</span>')
+const iso=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
+const link=(url,text)=>String(url).startsWith('https://')?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(text)+' ↗</a>':esc(text)
+const box=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>'
+const table=(headers,rows)=>'<table><thead><tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+let mode='past', stock, months=3, full=false, off=0, ticket=0, seq=0, data, counts=[], timer
+async function api(path){
+ const r=await fetch('/api/time-travel/'+path,{cache:'no-store'})
+ if(!r.ok)throw Error(r.status===401?'Sign in to Atlas again.':r.status===422?'Check the dates and selection.':'Data unavailable. Check the local server and imported records.')
+ return r.json()
+}
+function error(e){$('message').textContent=e.message}
+async function coverage(){
+ counts=await api('coverage')
+ $('counts').innerHTML=counts.map(c=>'<article><strong>'+c.exchange+' · '+fmt(c.records)+' daily prices</strong><br>'+esc(c.first)+' → '+esc(c.latest)+'<br><small>'+fmt(c.sessions)+' sessions · '+fmt(c.priced_listings)+' priced listings<br>Calendar through '+esc(c.calendar_through)+'</small></article>').join('')
+}
+function latest(){
+ const c=counts.find(x=>x.exchange===$('venue').value)
+ $('from').value=c?.first||'';$('to').value=c?.latest||''
+}
+function switchTo(next){
+ mode=next;off=0;seq++;ticket++;$('message').textContent=''
+ for(const k of ['past','market','live'])$(k).setAttribute('aria-pressed',mode===k)
+ $('dates').hidden=mode!=='market';$('periods').hidden=mode!=='past'
+ $('filters').hidden=mode==='market';$('full').hidden=mode!=='live';$('context').hidden=mode==='live'
+ $('venue').options[0].disabled=mode==='market'
+ if(mode==='market'){
+  $('venue').value=params.get('exchange')||stock?.exchange||'NSE'
+  latest()
+  if(params.has('from')){$('from').value=params.get('from');$('to').value=params.get('to')}
+ }
+ $('asof').value=iso();$('asof').max=iso()
+ if(next==='market'||!stock)search()
+ else {clearList();load()}
+}
+function clearList(){for(const k of ['results','rangeList','pages'])$(k).replaceChildren()}
+async function search(){
+ const n=++ticket;seq++;clearList();$('detail').hidden=true
+ $('message').textContent='Looking up imported listings…'
+ const p=new URLSearchParams({q:$('query').value,exchange:$('venue').value,offset:off})
+ const range=mode==='market'
+ if(range){
+  if(!$('from').value||!$('to').value){$('message').textContent='Choose From and To dates. No prices are assumed.';return}
+  p.set('since',$('from').value);p.set('until',$('to').value)
+ }
+ try{
+ const res=await api((range?'market':'search')+'?'+p)
+ if(ticket!==n)return
+ const rows=range?res.items:res.slice(0,20)
+ $('message').textContent=rows.length?'':'No matching imported records for this selection.'
+ if(range){
+ $('results').innerHTML='<p class="muted">First to last stored close · sessions shown against imported exchange dates. Choose a stock for daily prices and calendar gaps.</p>'
+ $('rangeList').innerHTML=table(['Stock','First','Start','Last','End','Return','High','Low','Volume','Sessions'],rows.map((r,i)=>['<button data-i="'+i+'">'+esc(r.symbol)+' · '+esc(r.key)+'</button>',esc(r.first),money(r.start),esc(r.last),money(r.end),pct(r.change),money(r.high),money(r.low),fmt(r.volume),r.sessions+'/'+r.available]))
+ }else $('results').innerHTML=rows.map((r,i)=>'<button class="result" data-i="'+i+'"><span>'+esc(r.name)+'<small>'+esc(r.symbol)+' · '+esc(r.key)+' · '+esc(r.isin)+'</small></span><b class="tag">'+esc(r.exchange)+'</b></button>').join('')
+ document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{stock=rows[+b.dataset.i];if(!range)clearList();load(true)})
+ for(const [label,step,show] of [['Previous',-20,off>0],['Next',20,range?res.more:res.length>20]])if(show){
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>{off+=step;search()};$('pages').append(b)}
+ }catch(e){if(n===ticket)error(e)}
+}
+async function load(scroll=false){
+ if(!stock)return
+ evidenceId++;const n=++seq,live=mode==='live',range=mode==='market'
+ $('message').textContent='';$('detail').hidden=true
+ $('identity').textContent=stock.exchange+' · '+stock.symbol+' · '+stock.key
+ $('company').textContent=stock.name
+ document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===months))
+ $('full').setAttribute('aria-pressed',full);$('full').textContent=full?'Use 9:30 start':'Full session'
+ const date=$('asof').value||iso()
+ try{
+ let result=await api(live?'session/'+stock.id+'?full='+full+'&day='+date:'history/'+stock.id+'?months='+months+'&as_of='+(range?$('to').value:date)+(range?'&since='+$('from').value:''))
+ if(n!==seq)return
+ data=result
+ const a=data.rows,first=a[0],last=a.at(-1)
+ $('detail').hidden=false
+ $('basis').textContent=live?data.status+' · '+(data.finish?data.start.slice(11,16)+'–'+data.finish:'No scheduled hours')+' IST · Previous stored close '+money(data.baseline)+' ('+(data.baseline_day||'unavailable')+') · Worker '+(data.worker?.state||'not confirmed')+' '+(data.worker?.checked||''):'Requested '+data.start+' → '+data.end+' · '+a.length+' observations'+(a.length?' · Actual '+first.day+' → '+last.day:'')
+ $('summary').innerHTML=first?box(live?'First bar close':'First close',money(first.close))+box('Last close',money(last.close))+box(live?'vs previous close':'Raw return',pct(live?last.change:data.change))+box('High',money(Math.max(...a.map(r=>+r.high))))+box('Low',money(Math.min(...a.map(r=>+r.low))))+box('Volume',fmt(a.reduce((v,r)=>v+r.volume,0))):''
+ $('gaps').innerHTML=live?'Completed bars only. Times indicate bar ends. No interpolated prices.': '<p>Known scheduled dates without a price: '+data.gaps.length+' · Days without calendar verification: '+data.unknown_calendar_days+'</p>'+(data.gaps.length?'<details><summary>Show missing dates</summary>'+data.gaps.join(' · ')+'</details>':'')
+ $('point').innerHTML=a.map((r,i)=>'<option value="'+i+'">'+esc(r.day)+'</option>').reverse().join('')
+ $('point').disabled=!a.length
+ $('raw').innerHTML=table(['Date / IST','Open','High','Low','Close','Volume'],a.slice().reverse().map(r=>[esc(r.day),money(r.open),money(r.high),money(r.low),money(r.close),fmt(r.volume)]))
+ select(a.length-1,true)
+ if(scroll)$('detail').scrollIntoView({behavior:'smooth',block:'start'})
+ }catch(e){if(n===seq)error(e)}
+}
+let evidenceId=0
+async function select(i, initial=false){
+ const request=++evidenceId
+ const a=data.rows,r=a[i],live=mode==='live'
+ $('point').value=i
+ $('selected').innerHTML=r?money(r.close)+' · '+pct(r.change)+(live?' vs prior close':' vs '+esc(r.previous_day||'unavailable')):'No stored observations'
+ if(!r)$('chart').textContent='No price data in this window. Try another date or listing.'
+ else draw(i)
+ if(live)return
+ const chosen=r&&!initial?r.day:data.end
+ let context=data
+ if(chosen!==data.end){
+  $('events').textContent='Checking historical records…'
+  $('facts').textContent='';$('cutoff').textContent=''
+  try{context=await api('evidence/'+stock.id+'?since='+data.start+'&until='+chosen)}
+  catch(e){if(request===evidenceId){$('events').textContent='Historical evidence unavailable.';error(e)}return}
+  if(request!==evidenceId)return
+ }
+ const delta=e=>Math.abs(Date.parse(e.day)-Date.parse(chosen))/86400000
+ const events=context.events.filter(e=>e.day<=chosen).sort((a,b)=>delta(a)-delta(b))
+ $('events').innerHTML=events.map(e=>'<div class="event '+(delta(e)<=3?'near':'')+'"><small>'+esc(e.day)+' · '+esc(e.kind)+' · '+esc(e.source)+(e.day>chosen?' · After selection':'')+'</small>'+link(e.url,e.title)+'</div>').join('')||'No linked articles or reviewed filings in this range.'
+ $('cutoff').textContent='Through '+chosen+' · Only records reviewed by this date are shown.'
+ const f=context.facts
+ $('facts').innerHTML=(f.reports||[]).map(({report:s,ratios})=>'<div class="event"><b>'+esc(s.period)+' · '+esc(s.end)+' · '+esc(s.basis)+'</b><p>Revenue '+fmt(s.revenue)+' · Profit '+fmt(s.profit)+' (₹ crore)</p>'+ratios.map(m=>esc(m.name)+' '+fmt(m.value)+' '+esc(m.unit)).join(' · ')+'<br>'+link(s.source.url,s.source.published+' · '+s.source.title)+'</div>').join('')+(f.ownership?'<div class="event"><b>Ownership · '+esc(f.ownership.end)+'</b><p>'+f.ownership.categories.map(c=>esc(c.label)+' '+fmt(c.percent)+'%').join(' · ')+'</p>'+link(f.ownership.source.url,f.ownership.source.published+' · '+f.ownership.source.title)+'</div>':'')||'No reviewed statements or ownership records available by this date.'
+}
+function draw(i){
+ const a=data.rows,w=Math.max(260,$('chart').clientWidth),h=260
+ const min=Math.min(...a.map(r=>+r.close)),max=Math.max(...a.map(r=>+r.close))
+ const x=j=>a.length===1?w/2:8+(w-86)*j/(a.length-1),y=j=>max===min?100:12+158*(max-a[j].close)/(max-min)
+ const peak=Math.max(1,...a.map(r=>r.volume)),mint='#60e1bf'
+ const marks=new Set()
+ for(const e of data.events||[]){
+  const match=a.find(row=>row.day>=e.day)
+  if(match&&Date.parse(match.day)-Date.parse(e.day)<=3*86400000)marks.add(match.day)
+ }
+ let s='<svg role="img" aria-label="Closing prices and volume. Choose an observation below." viewBox="0 0 '+w+' '+h+'">'
+ for(let k=0;k<=4;k++){
+ const top=12+158*k/4
+ s+='<path stroke="#33464e" d="M8 '+top+' H'+(w-70)+'"/><text x="'+(w-66)+'" y="'+(top+4)+'" fill="#b1c5cb" font-size="11">'+fmt(max-(max-min)*k/4)+'</text>'
+ }
+ const path=a.map((r,j)=>(j?'L':'M')+x(j)+' '+y(j)).join(' ')
+ s+='<path stroke="'+mint+'" fill="none" stroke-width="2" d="'+path+'"/>'
+ for(let j=0;j<a.length;j++){
+ s+='<path stroke="#3a746b" stroke-width="'+Math.min(9,Math.max(.5,(w-86)/a.length*.65))+'" d="M'+x(j)+' 223 v-'+(38*a[j].volume/peak)+'"/>'
+ if(marks.has(a[j].day))s+='<circle cx="'+x(j)+'" cy="'+y(j)+'" r="5" fill="#f7c872"/>'
+ }
+ const label=j=>mode==='live'?a[j].day.slice(11,16):a[j].day
+ s+='<path stroke="#daeeed" stroke-dasharray="3 4" d="M'+x(i)+' 4 V226"/><circle cx="'+x(i)+'" cy="'+y(i)+'" r="5" stroke="#173734" fill="#fff"/><g fill="#b1c5cb" font-size="12"><text x="5" y="248">'+esc(label(0))+'</text><text x="'+(w-5)+'" y="248" text-anchor="end">'+esc(label(a.length-1))+'</text></g></svg>'
+ $('chart').innerHTML=s+'<small>Close · Volume bars · Observations spaced by record'+(marks.size?' · Gold marks the first observation within 3 days of an event':'')+'</small>'
+ $('chart').firstChild.onclick=e=>select(Math.max(0,Math.min(a.length-1,Math.round((e.clientX-e.currentTarget.getBoundingClientRect().left-8)/(w-86)*(a.length-1)))))
+}
+$('point').onchange=()=>select(+$('point').value)
+for(const k of ['past','market','live'])$(k).onclick=()=>switchTo(k)
+$('find').onclick=$('apply').onclick=()=>{off=0;search()}
+$('query').oninput=()=>{clearTimeout(timer);timer=setTimeout($('find').onclick,300)}
+$('venue').onchange=()=>{if(mode==='market')latest();$('find').click()}
+$('latest').onclick=async()=>{await coverage();latest();$('find').click()}
+$('asof').onchange=()=>load()
+$('now').onclick=()=>{$('asof').value=iso();load()}
+$('full').onclick=()=>{full=!full;load()}
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{months=+b.dataset.n;load()})
+window.onresize=()=>{if(!$('detail').hidden&&data?.rows.length)draw(+$('point').value)}
+setInterval(()=>{if(!document.hidden&&mode==='live'&&!$('detail').hidden&&$('asof').value===iso())load()},60000)
+coverage().then(()=>switchTo(params.has('from')?'market':params.has('session')?'live':'past')).catch(error)
+</script></body></html>

@@ -87,8 +87,16 @@ def session_coverage(dataset: Dataset = "real", through: date | None = None):
         daily = {(exchange, day): count for exchange, day, count in session.execute(
             select(Listing.exchange, Quote.day, func.count()).join(Quote).group_by(Listing.exchange, Quote.day))}
     intraday_counts = defaultdict(set)
-    for bar in intraday(dataset):
-        intraday_counts[bar["exchange"], bar["day"]].add(bar["key"])
+    if dataset == "real":
+        for row in auxiliary("real", "intraday.csv"):
+            intraday_counts[row["exchange"], row["timestamp"][:10]].add(row["key"])
+        with Session(engine("real")) as session:
+            for venue, day, key in session.execute(select(Listing.exchange, IntradayBar.day, Listing.key)
+                    .join(IntradayBar).distinct()):
+                intraday_counts[venue, day].add(key)
+    else:
+        for bar in intraday(dataset):
+            intraday_counts[bar["exchange"], bar["day"]].add(bar["key"])
     present = set(daily) | set(intraday_counts)
     end = through or max((date.fromisoformat(day) for _, day in present), default=None)
     if end is None:
@@ -375,7 +383,7 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
               q: str = "", sort: Literal["company", "symbol", "exchange", "segment", "close", "change", "abs_change", "volume"] = "company",
               descending: bool = False,
               page: Annotated[int, Query(ge=1)] = 1, intraday_only: bool = False,
-              window: Literal["full", "0930"] = "full", paged: bool = False,
+              window: Literal["full", "0930"] = "0930", paged: bool = False,
               size: Annotated[int, Query(ge=1, le=100)] = 50,
               segment: Literal["Mainboard", "SME"] | None = None,
               movement: Literal["gainers", "losers", "flat"] | None = None,
@@ -421,7 +429,10 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
         day_text = day_text or (days[0] if days else None)
     window_start = "09:30" if window == "0930" else "09:15"
     if dataset == "real" and window == "0930":
-        rows = [row for row in rows if row["timestamp"][11:16] >= window_start]
+        windows = {ex: scheduled_session(date.fromisoformat(day_text),
+                   read_calendar(ex, int(day_text[:4]))) for ex in ("NSE","BSE")} if day_text else {}
+        rows = [r for r in rows if r["timestamp"][11:16] > window_start or
+                (windows.get(r["exchange"]) and windows[r["exchange"]][1].isoformat() != "09:15:00")]
     visible, times, clock = session_clock(rows, day_text, step if step is not None else len(rows))
     grouped = defaultdict(list)
     for row in visible:
@@ -430,10 +441,16 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
     stocks, bars_by_id = [], {}
     with Session(engine(dataset)) as session:
         references = official_references(session, day_text) if dataset == "real" and visible else {}
-        members = session.execute(select(Listing, Member).join(Member)
-                                  .where(Member.source_id.in_(
-                                      select(Source.id).where(Source.kind == "master", Source.day <= day_text)
-                                  )).order_by(Member.source_id.desc())) if day_text else []
+        if dataset == "real" and visible:
+            latest = select(Quote.listing_id, func.max(Quote.day).label("last")).where(
+                Quote.day < day_text).group_by(Quote.listing_id).subquery()
+            for lid, price in session.execute(select(Quote.listing_id, Quote.close).join(latest,
+                    (latest.c.listing_id == Quote.listing_id) & (latest.c.last == Quote.day))):
+                references.setdefault(lid, float(price))
+        latest_member = (select(Member.source_id).join(Source).where(Member.listing_id == Listing.id,
+            Source.day <= (day_text or "")).order_by(Source.day.desc(), Source.id.desc()).limit(1).correlate(Listing))
+        members = session.execute(select(Listing, Member).join(Member).where(
+            Member.source_id == latest_member.scalar_subquery())) if day_text else []
         seen = set()
         for listing, member in members:
             if listing.id in seen:
