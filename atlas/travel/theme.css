@@ -201,3 +201,22 @@ html[data-skin=light] body button:disabled{color:#58626b!important}
 html[data-skin=light] body :is(.trace-wrap,.eod-period-traces) svg path[stroke]:not([stroke=none]){filter:brightness(.62)}
 html[data-skin=light] body .at-coverage[data-partial=true]{color:#8c4300!important}
 html[data-skin=dark] body .atlas-reader button[aria-pressed=true] {background:#185139;color:#c9ffdf}
+
+/* Owner-only Home and Market View research panel. */
+body dialog.ar-board{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(1050px,96vw);height:90dvh;max-height:94dvh;overflow:auto;padding:clamp(12px,2vw,24px);border-radius:18px;background:var(--paper,#0b0b0c);color:var(--text,#f7f7f8);border:1px solid #8886;text-align:left;font:14px/1.55 system-ui;white-space:normal}
+.ar-board::backdrop{background:#000b}
+body dialog.ar-board :is(button,input){background:var(--soft,#202023);color:inherit;border:1px solid #8887;border-radius:18px;padding:7px 12px;width:auto;max-width:100%;font:inherit;min-height:36px;cursor:pointer}
+body dialog.ar-board button[aria-pressed=true]{border-color:var(--gain,#46e994);color:var(--gain,#46e994)}
+.ar-board button:disabled{opacity:.5}
+body dialog.ar-board :is(p,small,a,strong){font:inherit;color:inherit;margin:8px 0}
+body dialog.ar-board strong{font-weight:700;font-size:17px}
+.ar-board .at-fields,.ar-board form{margin:6px 0;display:flex;gap:6px;flex-wrap:wrap}
+.ar-board form input{min-width:0;flex:1}
+.ar-board .ar-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:10px;align-items:start}
+.ar-board details{border:1px solid #8885;padding:10px;border-radius:12px;margin:6px 0;overflow-wrap:anywhere}
+.ar-board summary{cursor:pointer}
+.ar-board summary :is(span,small,svg){display:block}
+body dialog.ar-board small{font-size:12px;opacity:.85}
+body dialog.ar-board .ar-tiles svg{width:100%;height:44px}
+.ar-log,.ar-days .at-fields{max-height:225px;overflow:auto;font-variant-numeric:tabular-nums}
+html body dialog.ar-board button[aria-pressed=true]:not(:disabled){box-shadow:inset 0 0 0 2px var(--gain,#46e994)!important;font-weight:700}

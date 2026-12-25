@@ -74,7 +74,24 @@ def test_private_parquet_replay(tmp_path,monkeypatch,venue,code,tag):
     data=view.series(owner(),venue,"TejHQ",code,tag)
     assert len(data["rows"])==2 and data["originals"]==1
     assert data["rows"][0][4]==11.01 and data["rows"][1][6]=="TejHQ"
+    panel=view.board(owner(),venue,"","",ph.START,ph.END,0)
+    assert panel["days"]==["2026-01-01","2026-01-02"]
+    assert panel["listings"]==1 and panel["daily"]["2026-01-02"]==1
+    assert panel["items"][0]["points"][0]==["2026-01-01",11.01,"Atlas original"]
+    day=view.board(owner(),venue,"",code,None,date(2026,1,2),0)
+    assert day["items"][0]["points"]==[["2026-01-02",11.0,"TejHQ"]]
     with sqlite3.connect(real) as db:
+        db.execute("INSERT INTO quotes VALUES(1,'2026-12-24',10,12,9,11,55,1)")
+    latest=view.board(owner(),venue,"","",None,None,0)
+    assert latest["last"]=="2026-12-24"
+    assert latest["items"][0]["points"]==[["2026-12-24",11.0,"Atlas original"]]
+    with sqlite3.connect(real) as db:
+        db.execute("DELETE FROM quotes WHERE day='2026-12-24'")
         db.execute("UPDATE quotes SET close=12")
     result=view.series(owner(),venue,"TejHQ",code,tag)
     assert result["conflict"] and len(result["rows"])==1 and result["rows"][0][4]==12
+
+    with pytest.raises(HTTPException) as err:
+        view.board(owner(),venue,"","",ph.START,ph.END,0)
+    assert err.value.status_code==404
+    assert not view.series(owner(),venue,"TejHQ",code,tag,date(2026,1,2),date(2026,1,2))["rows"]

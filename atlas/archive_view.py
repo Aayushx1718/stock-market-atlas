@@ -1,5 +1,7 @@
 """Local-only ticker research. No private bars in shared Atlas APIs."""
 from contextlib import closing
+from functools import lru_cache
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -57,8 +59,8 @@ def series(request: Request, exchange: Exchange, provider: str, code: str, tag: 
         anchor,n=record
         bars={d:[d,o,h,l,c,v,provider,isin,name] for d,o,h,l,c,v,isin,name in db.execute(
             """SELECT day,o,h,l,c,v,isin,file FROM bars WHERE ex=? AND provider=? AND code=? AND tag=?
-               AND day BETWEEN ? AND ?""",(*key,str(since),str(until)))}
-    eligible={d for d in days(exchange) if str(since)<=d<=str(until)}
+               AND day BETWEEN ? AND ?""",(*key,str(START),str(END)))}
+    eligible=days(exchange)
     bars={d:r for d,r in bars.items() if d in eligible}
     official=0
     conflict=False
@@ -67,7 +69,7 @@ def series(request: Request, exchange: Exchange, provider: str, code: str, tag: 
             SELECT q.day,q.open,q.high,q.low,q.close,q.volume,l.isin,s.filename
             FROM quotes q JOIN listings l ON q.listing_id=l.id JOIN sources s ON s.id=q.source_id
             WHERE l.exchange=? AND l.key=? AND q.day BETWEEN ? AND ?""",
-            (exchange,code,str(since),str(until))):
+            (exchange,code,str(START),str(END))):
             if d not in eligible:
                 continue
             if not isin or isin!=anchor:
@@ -80,5 +82,92 @@ def series(request: Request, exchange: Exchange, provider: str, code: str, tag: 
             official+=1
     if conflict:
         bars={d:r for d,r in bars.items() if r[6]=="Atlas original"}
+    eligible={d for d in eligible if str(since)<=d<=str(until)}
+    bars={d:r for d,r in bars.items() if d in eligible}
+    official=sum(r[6]=="Atlas original" for r in bars.values())
     return dict(conflict=conflict,rows=[bars[d] for d in sorted(bars)],originals=official,overlap=n,
                 missing=sorted(eligible-bars.keys()),expected=len(eligible))
+
+
+def stamp(path):
+    if path.exists():
+        s=path.stat()
+        return s.st_ino,s.st_size,s.st_mtime_ns
+
+
+@lru_cache(maxsize=6)
+def inventory(folder, exchange, opened, revision):
+    """Cache only calendar bitsets. Recheck all overlaps after any database change."""
+    bits={d:1<<i for i,d in enumerate(opened)}
+    masks={}
+    with closing(readonly(folder/DB)) as db:
+        db.execute("ATTACH DATABASE ? AS direct",((folder/"real.sqlite3").as_uri()+"?mode=ro",))
+        db.execute("PRAGMA query_only=ON")
+        for provider,code,tag,dates in db.execute("""
+            SELECT provider,code,tag,group_concat(day) FROM bars
+            WHERE ex=? GROUP BY provider,code,tag""",(exchange,)):
+            masks[provider,code,tag]=sum(bits.get(d,0) for d in dates.split(","))
+        bad=set()
+        originals={}
+        for provider,code,tag,anchor,isin,d,*prices in db.execute("""
+            SELECT s.provider,s.code,s.tag,s.anchor,l.isin,q.day,
+                   q.open,q.high,q.low,q.close,q.volume,b.o,b.h,b.l,b.c,b.v
+            FROM series s JOIN direct.listings l ON l.exchange=s.ex AND l.key=s.code
+            JOIN direct.quotes q ON q.listing_id=l.id
+            LEFT JOIN bars b ON b.ex=s.ex AND b.provider=s.provider AND b.code=s.code
+              AND b.tag=s.tag AND b.day=q.day
+            WHERE s.ex=? AND q.day BETWEEN ? AND ?""",(exchange,str(START),str(END))):
+            if d not in bits:
+                continue
+            key=provider,code,tag
+            if not isin or isin!=anchor or (prices[5] is not None and not match(list(map(float,prices[:5])),prices[5:])):
+                bad.add(key)
+                continue
+            originals[key]=originals.get(key,0)|bits[d]
+    # A direct quote has no series tag. Avoid joining it to multiple series.
+    identities=Counter(key[:2] for key in masks)
+    return {key:mask|originals.get(key,0) for key,mask in masks.items() if key not in bad and mask and identities[key[:2]]==1}
+
+
+@router.get("/api/private-history/board")
+def board(request: Request, exchange: Exchange, provider: str="", q: str=Query("",max_length=64),
+          since: date|None=None, until: date|None=None, offset: int=Query(0,ge=0)):
+    guard(request)
+    folder=root().resolve()
+    opened=tuple(sorted(days(exchange)))
+    revision=tuple(stamp(folder/f) for f in (DB,"real.sqlite3","real.sqlite3-wal"))
+    index=inventory(folder,exchange,opened,revision)
+    providers=sorted({key[0] for key in index})
+    if not providers:
+        raise HTTPException(404,"No screened series for this exchange. Check the archive apply report.")
+    provider=provider or providers[0]
+    active={key:m for key,m in index.items() if key[0]==provider}
+    mask=0
+    for m in active.values():
+        mask|=m
+    available=[d for i,d in enumerate(opened) if mask>>i&1]
+    if not available:
+        raise HTTPException(404,"Source unavailable")
+    end=str(until or available[-1])
+    start=str(since or end)
+    if start>end or end>str(END):
+        raise HTTPException(422,"Check the selected date range.")
+    window=sum(1<<i for i,d in enumerate(opened) if start<=d<=end)
+    candidates=[key for key,m in active.items() if window&m]
+    found=[key for key in candidates if q.strip().upper() in " ".join(key[1:]).upper()]
+    items=[]
+    for source,code,tag in found[offset:offset+12]:
+        result=series(request,exchange,source,code,tag,max(START,date.fromisoformat(start)),date.fromisoformat(end))
+        rows=result["rows"]
+        if rows and not result["conflict"]:
+            items.append(dict(code=code,tag=tag,originals=result["originals"],
+                              points=[[r[0],r[4],r[6]] for r in rows]))
+    daily={d:sum((m>>i)&1 for m in active.values()) for i,d in enumerate(opened)}
+    return dict(daily=daily,providers=providers,provider=provider,days=available,opened=opened,today=str(END),
+                first=start,last=end,total=len(active),listings=len({key[1] for key in candidates}),
+                matched=len(found),items=items)
+
+
+@router.get("/api/private-history/access")
+def access(request: Request):
+    return {"owner":bool(personal(request)), "ready":bool(personal(request) and (root()/DB).is_file())}

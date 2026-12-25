@@ -1,18 +1,32 @@
 # Atlas History • private research, 1 January – 24 December 2026
 
-Use Windows **PowerShell** in your existing account. Save AtlasHistory.zip in Downloads. Stop Atlas and let import jobs finish. Use the same ATLAS_DATA_DIR as your normal launcher. The default is the project's data directory. Leave existing accounts and files in place.
+Use Windows **PowerShell** in your existing account. Save AtlasBoard.zip in Downloads. Stop Atlas and let import jobs finish. Use the same ATLAS_DATA_DIR as your normal launcher. The default is the project's data directory. Leave existing accounts and files in place.
 
 ```powershell
 Set-Location "$HOME\stock-market-atlas"
 $py = ".\.venv\Scripts\python.exe"
-$zip = "$HOME\Downloads\AtlasHistory.zip"
+$zip = "$HOME\Downloads\AtlasBoard.zip"
 & $py $zip
 ```
 
-Check the printed data path and proposed changes. Stop on any error or unexpected local changes. If correct, run the following commands individually. The installer supports AtlasCompact and AtlasSettings, backs up affected code and SQLite databases under %LOCALAPPDATA%\AtlasBackups, and leaves existing imports in place. Keep backups private. To roll back, stop Atlas, restore the matching code backup, remove only files recorded in added.txt and keep the current databases unless a deliberate database restore is needed.
+Check the printed data path and proposed changes. Stop on any error or unexpected local changes. If correct, run the following commands individually. The installer supports AtlasCompact, AtlasSettings and AtlasHistory, backs up affected code and SQLite databases under %LOCALAPPDATA%\AtlasBackups, and leaves existing imports in place. Keep backups private. To roll back, stop Atlas, restore the matching code backup, remove only files recorded in added.txt and keep the current databases unless a deliberate database restore is needed.
 
 ```powershell
 & $py $zip --apply
+.\start-atlas-existing.cmd
+```
+
+## Already have AtlasHistory?
+
+No download of historical files or re-import is needed if you applied the archive. Open Home in Imported mode or Market View in Daily view and select Private archive. YTD runs from January 1 through the last observed date. All covers the full requested window including gaps. Latest and 1D show a session. Expand Daily coverage to select an available date, or use Custom and the calendars. Expand a card to read dated closes with source labels. Green dots indicate official observations. No percentages or market breadth are inferred. The official waterfall stays separate. Back to official closes the panel.
+
+The board omits tickers with ambiguous series and conflicts. Availability is calculated per exchange and source. A date with some prices can still have missing listings. Home's official date stays tied to original imports. New matching official dates appear when you reopen the panel. If you only previewed the download, stop Atlas and use the two --apply commands below with your existing cache. Do not repeat --fetch.
+
+## First-time archive setup only
+
+Stop Atlas before importing. Skip these downloads if the cache is already present.
+
+```powershell
 & $py -m pip install --only-binary=:all: "pyarrow>=23"
 git --version
 & $py -m atlas.private_history NSE --fetch
@@ -40,7 +54,7 @@ Sign in as owner locally at http://127.0.0.1:3000 and choose Stock Time Travel �
 
 ## Optional original files
 
-Use only genuine final cash bhavcopies with original names in Downloads, or omit --folder for the active eod-inbox\NSE or eod-inbox\BSE. No PyArrow needed. Preview both, then repeat each successful command with --apply to back up and import new sessions. Already present dates are skipped. A failure can leave earlier successful dates committed. Retry after correcting the failed file. Run the archive preview again after adding originals.
+Use [NSE All Reports](https://www.nseindia.com/all-reports) → CM-UDiFF Common Bhavcopy Final or [BSE Bhav Copy](https://www.bseindia.com/markets/MarketInfo/BhavCopy.aspx) → Equity UDiFF. For 24 December use the date 20261224 in the original exchange filename. For 1 February use 20260201 and change both date arguments to 2026-02-01. Use only genuine final cash bhavcopies with original names in Downloads, or omit --folder for the active eod-inbox\NSE or eod-inbox\BSE. No PyArrow needed. Preview both, then repeat each successful command with --apply to back up and import new sessions. Already present dates are skipped. A failure can leave earlier successful dates committed. Retry after correcting the failed file. Run the archive preview again after adding originals.
 
 ```powershell
 & $py -m atlas.private_history NSE --originals --folder "$HOME\Downloads" --start 2026-12-08 --end 2026-12-24
