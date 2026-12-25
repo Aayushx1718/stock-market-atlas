@@ -172,34 +172,91 @@ body .at-research .price-note {display:block;margin:10px 0 0}
 .atlas-reader article{padding:10px 0;border-top:1px solid var(--line)}
 .atlas-reader input{max-width:100%;flex:1 1 145px}
 .atlas-reader input[type=checkbox]{flex:none}
-html[data-skin=light] {--paper:#fff;--text:#141922;--soft:#eef2f5;--gain:#006637;--drop:#ae1530;background:white;color-scheme:light}
-html[data-skin=light] body,html[data-skin=light] body * {
- --ink:var(--text)!important;--muted:#485667!important;--line:#cbd3db!important;
- --mint:var(--gain)!important;--green:var(--gain)!important;--loss:var(--drop)!important;
- color-scheme:light!important;border-color:var(--line)!important
+/* Daylight palette. Structural wrappers stay transparent inside each surface. */
+html[data-skin=light] {
+ --paper:#fff;--text:#14243a;--soft:#f1f5f8;--canvas:#f5f7fa;--edge:#dce4eb;
+ --gain:#006846;--drop:#b32740;--wash:#def5eb;--subtle:#506177;
+ --elevation:0 2px 4px #19355206,0 5px 15px #19355204;
+ background:var(--canvas);color-scheme:light
 }
-html[data-skin=light] body,html[data-skin=light] body :where(div,aside,main,nav,header,section,article,footer,form,table,thead,tbody,tr,td,th,dialog,details,summary,ul,li,dl,dt,dd,pre,code,fieldset) {
+html[data-skin=light] body,html[data-skin=light] body * {
+ --ink:var(--text)!important;--muted:var(--subtle)!important;--line:var(--edge)!important;
+ --mint:var(--gain)!important;--green:var(--gain)!important;--loss:var(--drop)!important;
+ color-scheme:light!important;border-color:var(--edge)!important;accent-color:var(--gain)
+}
+html[data-skin=light] body {background:var(--canvas)!important;color:var(--text)!important}
+html[data-skin=light] body :where(div,aside,main,nav,header,section,article,footer,form,table,thead,tbody,tr,td,th,dialog,details,summary,ul,li,dl,dt,dd,pre,code,fieldset){
+ background:transparent!important;color:inherit!important;box-shadow:none!important
+}
+html[data-skin=light] body :where(span,label,h1,h2,h3,h4,p,b,strong,em,output,button *,summary *){color:inherit!important;background-color:transparent!important}
+html[data-skin=light] body :is(.sidebar,.topbar,.panel,.stat,.source-card,.opt section,.atlas-reader,.market-inspector,.terminal-tile,.spotlight-card,dialog,.ar-board details,.stock-quote-grid>div,.at-research .stats>div){
+ background:var(--paper)!important;color:var(--text)!important;box-shadow:var(--elevation)!important
+}
+html[data-skin=light] body :is(.stat,.opt section,.panel,.source-card){border:1px solid var(--edge)!important}
+html[data-skin=light] body :is(.stat>span,.nav-label,.crumb,.market-status-now,.muted,small,.at-coverage,.at-summary,.trace-legend,.terminal-head,.panel-title p){color:var(--subtle)!important}
+html[data-skin=light] body .stat strong{color:#102038!important;font-variant-numeric:tabular-nums}
+html[data-skin=light] body .stock-atlas-wordmark{filter:brightness(0) saturate(100%) invert(13%) sepia(16%) saturate(1650%) hue-rotate(175deg);opacity:1}
+html[data-skin=light] body .page-art{color:#007958!important;opacity:.72!important}
+html[data-skin=light] body :is(button,input,select,textarea,option,.search,.tag,.dataset-badge,.event.near){
  background:var(--paper)!important;color:var(--text)!important;box-shadow:none!important
 }
-html[data-skin=light] body :is(span,label,h1,h2,h3,h4,p,b,strong,em,output,button *,summary *){color:inherit!important;background-color:transparent!important}
-html[data-skin=light] body :is(button,select,option,input,textarea,th,.tag,.dataset-badge,.topbar,.sidebar,.stat,.event.near){
- background:var(--soft)!important;color:var(--text)!important
+html[data-skin=light] body :is(select,input:not([type=range]),textarea,.search,button.at-date,.notification-bell,.select){border-color:#cbd6e1!important}
+html[data-skin=light] body :is(input,textarea)::placeholder{color:#627389!important;opacity:1}
+html[data-skin=light] body :is(th,.tag,.dataset-badge,.event.near,.source-card,.at-research .stats>div,.market-inspector .period-ohlcv tbody th){background:var(--soft)!important;color:#374b63!important}
+html[data-skin=light] body :is(.sidebar button,.ticker-group button,.mover-row,.search input,.sort-button,.company-link,.at-pills button,.row-action,.rail-button){background:transparent!important}
+html[data-skin=light] body .sidebar button{color:#37495f!important;border-color:transparent!important}
+html[data-skin=light] body :is(.sidebar button,.at-pills button,.tabs button){transition:background-color .12s,color .12s}
+html[data-skin=light] body :is(button:hover:not(:disabled),tbody tr:hover,.terminal-tile:hover,.spotlight-card:hover){background:#eff8f5!important;color:#103e35!important}
+html[data-skin=light] body :is(button.active,button.selected,button[aria-pressed=true],button[aria-selected=true],.sidebar button.active,.tabs button.active,.at-pills button[aria-pressed=true]){
+ background:var(--wash)!important;color:#005c43!important;border-color:#a8dfcd!important;font-weight:650
 }
-html[data-skin=light] body :is(button:hover,button.active,button[aria-pressed=true],button[aria-selected=true],.save,.at-go,button.selected){
- background:#15493b!important;color:#fff!important
+html[data-skin=light] body :is(button.save,button.go,button.at-go,.at-calendar button[aria-pressed=true]){
+ background:#00654d!important;color:white!important;border-color:#00654d!important
 }
-html[data-skin=light] body :is(.muted,small,.at-coverage,.at-summary,.nav-label){color:#465565!important}
-html[data-skin=light] body :is(a,.up,.positive,.gain,.pos,.green,.profit,.rising,.change-up){color:var(--gain)!important}
-html[data-skin=light] body :is(.down,.negative,.loss,.neg,.red,.falling,.change-down){color:var(--drop)!important}
-html[data-skin=light] body svg text{fill:#263547!important}
-html[data-skin=light] body :is(.at-calendar,dialog){box-shadow:0 8px 36px #00102230!important}
-html[data-skin=light] body :focus-visible{outline:2px solid #005d49;outline-offset:2px}
-html[data-skin=light] body .stock-atlas-wordmark {filter:brightness(0) saturate(100%);opacity:.92}
-html[data-skin=light] body button[data-state=available]:not([aria-pressed=true]){background:#ceefe2!important;color:#005439!important}
+html[data-skin=light] body :is(.at-calendar,dialog,.market-inspector){box-shadow:0 12px 48px #11283b26!important}
+html[data-skin=light] body :is(button,input,select,textarea,a,summary,[tabindex]):focus-visible{outline:3px solid #087560!important;outline-offset:2px}
+html[data-skin=light] body button[data-state=available]:not([aria-pressed=true]){background:#def5eb!important;color:#005439!important}
 html[data-skin=light] body button[data-state=missing]:not([aria-pressed=true]){color:#824000!important;background:#ffefd4!important}
-html[data-skin=light] body button:disabled{color:#58626b!important}
-html[data-skin=light] body :is(.trace-wrap,.eod-period-traces) svg path[stroke]:not([stroke=none]){filter:brightness(.62)}
-html[data-skin=light] body .at-coverage[data-partial=true]{color:#8c4300!important}
+html[data-skin=light] body button:disabled{color:#5f7083!important}
+html[data-skin=light] body .at-coverage[data-partial=true]{color:#86450b!important}
+html[data-skin=light] body :is(a,.good,.up,.positive,.gain,.pos,.green,.profit,.rising,.change-up,.tone-up .terminal-return){color:var(--gain)!important}
+html[data-skin=light] body :is(.down,.negative,.loss,.neg,.red,.falling,.change-down,.tone-down .terminal-return){color:var(--drop)!important}
+html[data-skin=light] body svg text{fill:#354a60!important}
+html[data-skin=light] body svg :is(.trace-grid,[stroke="#303032"]){stroke:#dde5ec!important}
+html[data-skin=light] body svg :is(.trace-zero,[stroke="#daeeed"]){stroke:#74899d!important}
+html[data-skin=light] body svg [stroke="#82f59b" i]{stroke:#00805c!important}
+html[data-skin=light] body svg [stroke="#ff6482" i]{stroke:#c73150!important}
+html[data-skin=light] body svg [fill="#82f59b" i]{fill:#00805c!important}
+html[data-skin=light] body svg [fill="#ff6482" i]{fill:#c73150!important}
+html[data-skin=light] body .legend-dot.positive{background:var(--gain)!important}
+html[data-skin=light] body .legend-dot.negative{background:var(--drop)!important}
+html[data-skin=light] body .trace-point-tip{background:var(--paper)!important;color:var(--text)!important}
+html[data-skin=light] body :is(.opt input,.opt select,.opt button){min-height:38px}
+html[data-skin=light] body.opt input[type=checkbox]{min-height:0}
+@media(max-width:680px){
+ html[data-skin=light] body .sidebar{box-shadow:0 5px 22px #15355014!important}
+ html[data-skin=light] body :is(.at-pills button,.tabs button,.at-date){min-height:40px}
+}
+html[data-skin=light] body :is(.login-content,.login-brand,.listing-options,.trade-calendar-popover,.market-candle-tooltip){
+ background:var(--paper)!important;color:var(--text)!important;box-shadow:0 8px 30px #16365812!important
+}
+html[data-skin=light] body .login-shell{background:var(--canvas)!important}
+html[data-skin=light] body .login-media{opacity:.08}
+html[data-skin=light] body .login-content .login-submit{background:#00654d!important;color:white!important}
+html[data-skin=light] body :is(.terminal-tile,.spotlight-card).is-active{background:#effaf6!important;border-color:#008361!important}
+html[data-skin=light] body .tone-up svg{color:#007450!important}
+html[data-skin=light] body .tone-down svg{color:#b32740!important}
+html[data-skin=light] body svg .grid-line{stroke:var(--edge)!important}
+html[data-skin=light] body .trace-wrap svg [stroke="#82f59b" i]{stroke:#006c49!important;filter:none!important}
+html[data-skin=light] body .trace-wrap svg [stroke="#ff6482" i]{stroke:#b32740!important;filter:none!important}
+html[data-skin=light] body :is(.good,.negative,.positive,.terminal-return){font-variant-numeric:tabular-nums}
+html[data-skin=light] body .at-calendar button[aria-pressed=true]{background:#00654d!important;color:white!important}
+html[data-skin=light] body :is(.atlas-dark,.market-workspace,.stock-research-viewport) svg :is([stroke="#80ddcf" i],[stroke="#7bddcc" i],[stroke="#75dec2" i]){stroke:#00735d!important}
+html[data-skin=light] body svg [stroke="#ff859e" i]{stroke:#b32740!important}
+html[data-skin=light] body svg [fill="#75dec2" i]{fill:#00735d!important}
+html[data-skin=light] body svg [fill="#ff859e" i]{fill:#b32740!important}
+html[data-skin=light] body .atlas-dark main .panel .negative,html[data-skin=light] body .atlas-dark main .stat .negative{color:#ad1e39!important}
+html[data-skin=light] body .atlas-dark main .panel .good,html[data-skin=light] body .atlas-dark main .stat .good{color:#006846!important}
 html[data-skin=dark] body .atlas-reader button[aria-pressed=true] {background:#185139;color:#c9ffdf}
 
 /* Owner-only Home and Market View research panel. */
