@@ -12,6 +12,7 @@ from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
 from atlas import preferences, readers
+from atlas.archive_view import router as archive_router
 from atlas.timeline import router as timeline_router
 from atlas.auth import protect_workspace, router as auth_router
 from atlas.auto_eod import router as auto_eod_router
@@ -50,6 +51,7 @@ async def lifespan(_app):
 app = FastAPI(title="Stock Market Atlas", lifespan=lifespan)
 app.middleware("http")(protect_workspace)
 app.include_router(auth_router)
+app.include_router(archive_router)
 app.include_router(preferences.router)
 app.include_router(readers.router)
 app.include_router(timeline_router)

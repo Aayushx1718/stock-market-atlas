@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private archive · Stock Time Travel</title>
+<link rel="stylesheet" href="/atlas-theme.css"><script src="/atlas-defaults.js"></script><script src="/atlas-options.js"></script>
+<style>
+main{max-width:1080px;margin:auto;padding:14px;font:15px/1.55 system-ui}
+h1{font-size:22px;margin:8px 0}button,input,select{font:inherit;cursor:pointer}
+.fields{margin:12px 0}button:disabled{opacity:.4}
+#results{max-height:210px;overflow:auto}#results button{display:block;width:100%;text-align:left;margin-bottom:4px}
+#chart svg{display:block;width:100%;max-height:310px}
+#price{font-size:31px;letter-spacing:-.04em}
+.scroll{overflow:auto}table{white-space:nowrap;width:100%;text-align:right;font-size:13px}
+td,th{padding:6px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+#detail{scroll-margin-top:12px}#notice{color:#eac673}
+html[data-skin=light] #notice{color:#724300!important}
+</style></head><body><main><section class="atlas-reader">
+<a href="/stock-time-travel">← Stock Time Travel</a>
+<h1>Private archive · 2026</h1>
+<small>Personal research only. Screened ticker histories are separate from official prices, portfolio, rankings and alerts.</small>
+<form id="search" class="fields">
+<select id="venue" aria-label="Exchange"><option>NSE</option><option>BSE</option></select>
+<input id="term" type="search" placeholder="Symbol, BSE code or reference ISIN" aria-label="Search symbol or reference ISIN" maxlength="100">
+<button>Search</button></form>
+<div id="notice" role="status"></div>
+<div id="results"></div>
+<div class="fields"><button id="prev">Previous</button><button id="next">Next</button></div>
+</section>
+<section id="detail" class="atlas-reader" hidden>
+<h2 id="title"></h2>
+<small id="identity"></small>
+<div class="fields"><button id="from"></button><button id="to"></button>
+<button id="apply">Apply</button><button id="reset">Full period</button></div>
+<div id="summary" aria-live="polite"></div>
+<strong id="price"></strong>
+<div id="chart"></div>
+<p id="source"></p>
+<details><summary id="gap"></summary><small id="dates"></small></details>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>Source</th><th>ISIN on file</th><th>File</th></tr></thead><tbody id="body"></tbody></table></div>
+</section>
+<section class="atlas-reader"><small>Sources · user-imported bhavcopies, <a href="https://github.com/floyds1995/Auto-Index-Constituents-Tracker" rel="noreferrer">floyds1995 NSE</a>,
+<a href="https://github.com/aswinv90/indian-market-historical-data" rel="noreferrer">Aswin V BSE</a> (Yahoo-derived, may reflect adjustments) or <a href="https://tejhq.dev/data-terms" rel="noreferrer">TejHQ</a> where supplied. No redistribution. Price levels may change mechanically across corporate actions. No new adjustments are applied.</small></section>
+</main>
+<script src="/atlas-dates.js"></script>
+<script>
+const el=id=>document.getElementById(id),start='2026-01-01',end='2026-12-24'
+const fmt=n=>n.toLocaleString('en-IN',{maximumFractionDigits:4})
+let offset=0,selected,seq=0,available=[],bounds={from:start,to:end}
+async function api(path,args){
+ const r=await fetch('/api/private-history'+path+'?'+new URLSearchParams(args))
+ const result=await r.json()
+ if(!r.ok)throw Error(typeof result.detail==='string'?result.detail:'Check your dates or session')
+ return result
+}
+function dates(){
+ for(const id of ['from','to'])el(id).textContent=(id==='from'?'From ':'To ')+AtlasDates.fmt(bounds[id])
+}
+for(const id of ['from','to'])el(id).onclick=()=>{
+ AtlasDates.pick({today:end,days:available,closed:[],opened:[]},bounds[id],d=>{bounds[id]=d;dates()})
+ document.querySelector('dialog.at-calendar p').textContent='Green · dates in the selected series'
+}
+function draw(rows){
+ const chart=el('chart')
+ chart.replaceChildren()
+ if(rows.length<2)return
+ const data=rows.map(r=>r[4]),lo=Math.min(...data),hi=Math.max(...data)
+ const points=data.map((v,i)=>[10+880*i/(rows.length-1),12+190*(hi-v)/(hi-lo||1)].join(',')).join(' ')
+ chart.innerHTML='<svg role="img" aria-label="Observed closing prices" viewBox="0 0 900 220"><polyline fill="none" stroke="var(--mint)" stroke-width="3" points="'+points+'"/></svg>'
+}
+function render(data){
+ const rows=data.rows
+ if(bounds.from===start&&bounds.to===end)available=rows.map(r=>r[0])
+ el('summary').textContent=rows.length?rows[0][0]+' – '+rows.at(-1)[0]+' · '+rows.length+' of '+data.expected+' scheduled sessions · '+data.originals+' originals · '+(rows.length-data.originals)+' archive':'No observations for this window.'
+ el('price').textContent=rows.length?'₹'+fmt(rows.at(-1)[4]):''
+ draw(rows)
+ el('source').textContent=(data.conflict?'Conflicting archive suppressed. Showing original observations only. ':'')+'Observed closes spaced by record. Original prices take priority. An empty ISIN means ticker history only. Continuity across name changes, identifier changes or symbol reuse is unverified.'
+ el('gap').textContent=data.missing.length+' missing sessions in requested period'
+ el('dates').textContent=data.missing.join(', ')
+ el('body').replaceChildren(...rows.reverse().map(row=>{
+  const tr=document.createElement('tr')
+  for(const v of row){const td=document.createElement('td');td.textContent=typeof v==='number'?fmt(v):v||'—';tr.append(td)}
+  return tr
+ }))
+}
+async function load(){
+ const token=++seq
+ el('detail').hidden=false
+ el('summary').textContent='Reading observations…'
+ for(const id of ['price','chart','body','gap','dates','source'])el(id).replaceChildren()
+ try{
+  const data=await api('/series',{...selected,since:bounds.from,until:bounds.to})
+  if(token===seq)render(data)
+ }catch(e){if(token===seq)el('summary').textContent=e.message}
+}
+async function search(){
+ const token=++seq,exchange=el('venue').value
+ el('detail').hidden=true;el('results').replaceChildren();el('notice').textContent='Searching…'
+ el('next').disabled=el('prev').disabled=true
+ try{
+  const data=await api('',{exchange,q:el('term').value.trim(),offset})
+  if(token!==seq)return
+  el('notice').textContent=data.items.length?data.count+' screened series · select a ticker to inspect its sources.':'No matching screened series.'
+  el('prev').disabled=!offset;el('next').disabled=!data.more
+  for(const [provider,code,tag,anchor,n] of data.items){
+   const b=document.createElement('button')
+   b.textContent=[exchange,code,tag,provider].join(' · ')
+   b.onclick=()=>{
+    selected={exchange,provider,code,tag};available=[]
+    el('title').textContent=b.textContent
+    el('identity').textContent='Reference ISIN '+anchor+' · '+n+' matched original dates at import. Other dates are unverified.'
+    bounds={from:start,to:end};dates();load();el('detail').scrollIntoView()
+   }
+   el('results').append(b)
+  }
+ }catch(e){if(token===seq)el('notice').textContent=e.message}
+}
+el('search').onsubmit=e=>{e.preventDefault();offset=0;search()}
+el('venue').onchange=()=>{offset=0;search()}
+el('prev').onclick=()=>{offset=Math.max(0,offset-20);search()}
+el('next').onclick=()=>{offset+=20;search()}
+el('reset').onclick=()=>{bounds={from:start,to:end};dates();load()}
+el('apply').onclick=load
+search()
+</script></body></html>
