@@ -10,6 +10,31 @@ from pathlib import Path
 @lru_cache
 def market_script(frontend):
     source = (frontend / "assets/index-DzPcVNUc.js").read_text(encoding="utf-8")
+    hero = 'a.jsx("h1",{children:"Home"})'
+    if source.count(hero) != 1:
+        raise ValueError("Unsupported Home heading")
+    source = source.replace(hero, 'a.jsx("h1",{children:"Stock Market Atlas"})', 1)
+    # Keep the listing chooser available after selection, with the quote first.
+    chooser = 'a.jsx(mm,{dataset:c,picked:d,choose:D=>{g(D),y("")}})'
+    holding = 'a.jsx(Hy,{dataset:c,listing:d},c+":"+d.id),'
+    anchors = {
+        '"detail","replay","swing"].includes(x)': '"detail","replay","swing","forecast"].includes(x)',
+        holding: '',
+
+        'className:"page-heading route-heading"': 'className:"page-heading route-heading route-"+c',
+        'a.jsx(ra,{kind:"detail",title:"Stock Detail"': '!d&&a.jsx(ra,{kind:"detail",title:"Stock Detail"',
+        chooser: '!d&&' + chooser,
+        '!!(b!=null&&b.bars.length)&&a.jsx(My,': chooser + ',' + holding + '!!(b!=null&&b.bars.length)&&a.jsx(My,',
+        'a.jsx("h2",{children:d.company}),a.jsxs("p",{children:[d.exchange," · ",d.symbol,':
+            'a.jsx("h1",{children:d.company}),a.jsxs("p",{children:[d.exchange," · ",d.symbol,',
+        'className:"notification-actions",children:[c==="real"&&a.jsx("button",':
+            'className:"notification-actions",children:[a.jsx("span",{className:"dataset-badge",'
+            'children:c==="demo"?"Demo":"Official EOD"}),c==="real"&&a.jsx("button",',
+    }
+    for anchor, replacement in anchors.items():
+        if source.count(anchor) != 1:
+            raise ValueError(f"Unexpected workspace component: {anchor[:32]}")
+        source = source.replace(anchor, replacement, 1)
     i = source.index("function jv(")
     head, body = source[:i], source[i:]
     changes = {

@@ -287,6 +287,9 @@ def test_shared_theme_and_calendar(sandbox):
             assert page.count("/atlas-theme.css") == page.count("/atlas-dates.js") == 1
         theme = client.get("/atlas-theme.css")
         assert theme.headers["content-type"].startswith("text/css")
-        assert "#080808" in theme.text and ".at-pills" in theme.text
-        assert "at-home-date" in client.get("/atlas-market.js").text
+        assert "#000000" in theme.text and ".at-pills" in theme.text
+        script = client.get("/atlas-market.js").text
+        assert "at-home-date" in script
+        assert 'a.jsx("h1",{children:"Stock Market Atlas"})' in script
+        assert 'a.jsx("h1",{children:"Home"})' not in script
         assert "Last observed" in client.get("/stock-time-travel").text

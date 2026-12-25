@@ -1,44 +1,44 @@
 /* Imported workspace and research pages share a neutral ramp. */
 :root,body,body .atlas-dark,body .market-workspace,body .atlas-route {
-  --ink:#f7f7f8; --muted:#b3b4b8; --line:#333438; --page-accent:#57ed9c;
+  --ink:#f7f7f8; --muted:#b3b4b8; --line:#262629; --page-accent:#57ed9c;
   --green:#46e994; --mint:#46e994; --loss:#ff606c;
-  background:#080808; color:var(--ink); color-scheme:dark
+  background:#000000; color:var(--ink); color-scheme:dark
 }
 body :is(.atlas-dark,.market-workspace) :is(.sidebar,.topbar,.panel,.stat,.source-card,.market-directory),
 body .panel, body .market-hero, body .market-inspector {
-  background:#171719; color:var(--ink); border-color:var(--line); box-shadow:none
+  background:#0c0c0d; color:var(--ink); border-color:var(--line); box-shadow:none
 }
-body .atlas-dark .sidebar,body .market-workspace .sidebar {background:#101011}
-body .atlas-dark .topbar,body .market-workspace .topbar {background:#1b1b1d}
+body .atlas-dark .sidebar,body .market-workspace .sidebar {background:#060607}
+body .atlas-dark .topbar,body .market-workspace .topbar {background:#0d0d0e}
 body :is(.atlas-dark,.market-workspace) nav button {color:#ceced0}
-body :is(.atlas-dark,.market-workspace) nav button:is(.active,:hover) {background:#2b2c2f;color:white}
+body :is(.atlas-dark,.market-workspace) nav button:is(.active,:hover) {background:#202023;color:white}
 body :is(.atlas-dark,.market-workspace) nav button.active svg {color:var(--mint)}
 body .atlas-dark :is(.hero,.illustrated-heading),body .atlas-dark .stat-icon {
-  background:#212224;border-color:#39393b;color:#fff
+  background:#111112;border-color:#262628;color:#fff
 }
 body .atlas-dark :is(.hero,.illustrated-heading):before,body .atlas-dark :is(.hero,.illustrated-heading):after {opacity:.08}
 body :is(h1,h2,h3,.panel-title,.market-title,.stat strong,.stock-quote-grid strong){color:#f8f8f9;letter-spacing:-.025em}
 body :is(.market-workspace,.atlas-dark,.panel) :is(select,input,textarea,.search,.select,.secondary,.research-button.secondary),
 body .market-hero :is(.market-toolbar select,.market-clock button,.market-expand,.eod-symbol),
 body button.at-date,body .at-period button.at-date,body .at-period button:not(.at-go),body .result,body .tabs button {
-  background:#242527;color:#f2f2f3;border-color:#404145
+  background:#19191b;color:#f2f2f3;border-color:#404145
 }
 body .panel .stock-quote-grid>div,body .panel .ipo-fields>div,body .panel .event.near,
 body .atlas-dark .market-directory th,body .atlas-dark th,body .market-workspace .market-directory th,body .panel th {
-  background:#232426;color:#c4c5c8;border-color:#37383a
+  background:#161618;color:#c4c5c8;border-color:#28282b
 }
-body .atlas-dark td, body .panel td {border-color:#303134}
+body .atlas-dark td, body .panel td {border-color:#212123}
 body .atlas-dark tbody tr:hover td,body .market-workspace .market-directory tr:hover td {background:#26272a}
 body :is(.market-workspace,.atlas-dark,.panel) :is(.positive,.up,.gain),body .up {color:var(--mint)}
 body :is(.market-workspace,.atlas-dark,.panel) :is(.negative,.down,.loss),body .down {color:var(--loss)}
-body .market-hero :is(.market-clock,.eod-context,.market-isolation,.rank-rail) {background:#1f2022;border-color:#333438}
-body .market-hero :is(.trace-wrap,.eod-period-traces) {background:#0b0b0c;border-color:#343537}
-body .market-hero :is(.terminal-tile,.spotlight-card) {background:#1a1b1d;border-color:#393a3c}
+body .market-hero :is(.market-clock,.eod-context,.market-isolation,.rank-rail) {background:#101011;border-color:#262629}
+body .market-hero :is(.trace-wrap,.eod-period-traces) {background:#030304;border-color:#343537}
+body .market-hero :is(.terminal-tile,.spotlight-card) {background:#101011;border-color:#2a2a2d}
 body .market-hero :is(.terminal-tile,.spotlight-card):is(:hover,:focus-visible) {background:#28292c;border-color:#b8b9bb}
 body .market-hero .legend-dot.positive {background:var(--green)}
 body .market-hero .legend-dot.negative {background:var(--loss)}
-body .market-hero .market-inspector {background:#171719;border-color:#46474a}
-body .market-inspector .period-ohlcv tbody :is(th,td) {background:#222326;color:white}
+body .market-hero .market-inspector {background:#0c0c0d;border-color:#46474a}
+body .market-inspector .period-ohlcv tbody :is(th,td) {background:#141416;color:white}
 body .panel .stats b,body .stock-quote-grid strong,body .market-inspector dd {font-variant-numeric:tabular-nums;letter-spacing:-.035em}
 body .stock-quote-grid>div:first-child :is(b,strong,dd),body .market-inspector .period-values dd {font-size:clamp(19px,1.65vw,26px)}
 body .panel .stats b{font-size:clamp(18px,1.6vw,24px)}
@@ -55,7 +55,7 @@ body .at-coverage[data-partial=true],body .at-period small.at-coverage[data-part
 body .at-summary a,body .panel a {color:var(--green)}
 body .at-period button.at-go,body .panel button.go {background:var(--green);color:#061b11;border-color:transparent}
 body dialog.at-calendar {background:#19191b;color:white;border-color:#424346}
-body dialog.at-calendar :is(button,select) {background:#292a2d;border-color:#46474a;color:#f5f5f6}
+body dialog.at-calendar :is(button,select) {background:#1d1d20;border-color:#46474a;color:#f5f5f6}
 body dialog.at-calendar .at-grid button[data-state=available] {background:#163627;color:#80f3b6}
 body dialog.at-calendar .at-grid button[aria-pressed=true] {background:var(--green);color:#061b11}
 body .at-home-date {display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#bfc0c4;font-size:13px}
@@ -74,12 +74,12 @@ body .atlas-dark :is(.segment,.asof,.dataset-badge,.comparison-stock,.saved-stoc
 body .atlas-route :is(.suggestions,.listing-options button,.sector-ranking button,.suggestions button),
 body .atlas-route :is(.state-card,.empty-state,.research-empty,.empty-panel,.data-state),
 body .trade-calendar-popover,body .trade-calendar .trade-calendar-trigger {
- background:#202124;color:#efeff0;border-color:#37383b
+ background:#141416;color:#efeff0;border-color:#37383b
 }
 body .market-hero .market-ranking-controls :is(button,.market-ranking-search,select),
 body .market-inspector .research-button.secondary,body .atlas-dark :is(.row-action,.pager button),
 body .market-workspace .market-directory :is(.market-filter select,.market-stock-filters .search,.row-action),
-body .market-workspace .market-page-numbers button {background:#292a2d;color:#ececee;border-color:#414246}
+body .market-workspace .market-page-numbers button {background:#1d1d20;color:#ececee;border-color:#414246}
 body .market-hero .market-ranking-controls button[aria-pressed=true],body .atlas-route .listing-options button:hover,
 body .atlas-route .suggestions button:hover,body .atlas-dark .mover-row:hover {background:#353638;color:white}
 body .trade-calendar button[aria-pressed=true] {background:#46e994;color:#071b12}
@@ -89,8 +89,68 @@ body #filters {margin:6px 0 10px}
 body #periods {margin-bottom:6px}
 body #filters #now {margin-left:0}
 body .atlas-route .stock-profile .stock-quote-grid>div,body .atlas-route .route-state,body .route-state.state-empty {
- background:#222326;color:#f4f4f5;border-color:#36373a
+ background:#141416;color:#f4f4f5;border-color:#36373a
 }
 body .atlas-route .stock-profile .stock-quote-grid>div:first-child dd {color:#fff;font-size:clamp(22px,2vw,30px)}
 body .atlas-route .stock-profile .stock-quote-grid dd {font-variant-numeric:tabular-nums}
 body .at-pills button[aria-pressed=true]:not(:focus-visible) {outline:0}
+
+
+/* Section labels stay in normal document flow. Preserve route actions and source badges. */
+body .atlas-dark main :is(.page-heading,.hero) {
+  position:relative; background:none; border:0; box-shadow:none; border-radius:0;
+  min-height:0; height:auto; padding:0; margin:0 0 16px; gap:12px; overflow:visible;
+}
+body .atlas-dark main :is(.page-heading,.hero)::before,
+body .atlas-dark main :is(.page-heading,.hero)::after {content:none}
+body .atlas-dark main :is(.page-heading,.hero) h1 {
+  font-size:22px;letter-spacing:-.035em;line-height:1.2;margin:0;color:white
+}
+body .atlas-dark main :is(.page-heading,.hero) p {
+  font-size:13px;color:var(--muted);line-height:1.45;margin:5px 0 0;max-width:75ch
+}
+body .atlas-dark main :is(.page-heading,.hero) .page-art {
+  position:absolute;right:0;top:50%;transform:translateY(-50%);width:105px;height:42px;opacity:.28;pointer-events:none
+}
+body .atlas-dark main .illustrated-heading:not(.compact) {padding-right:114px}
+body .atlas-dark main .page-heading .route-mark {width:28px;height:28px;flex:0 0 28px}
+body .atlas-dark main .page-heading.home-heading {display:flex;align-items:center;margin:0 0 15px;min-height:39px}
+body .atlas-dark main .page-heading.home-heading h1 {font-size:clamp(23px,2vw,29px);font-weight:650}
+body .atlas-dark main .home-heading p,body main .market-heading>div:first-of-type,
+body main .route-detail>div:first-of-type,body .atlas-dark main .hero .eyebrow {
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
+body main :is(.market-heading,.route-detail) .route-mark {display:none}
+body main .market-heading.page-heading,body main .route-detail.page-heading {
+  display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
+  gap:8px;padding:0;margin:0 0 10px;border:0;min-height:0
+}
+body main .route-detail .route-heading-actions {margin:0}
+body main :is(.market-heading,.route-detail,.stock-profile) .dataset-badge {
+  font-size:12px;line-height:1.45;color:#c7ceca;background:#141615;border:1px solid #303531;padding:4px 9px;border-radius:7px
+}
+body main :is(.market-heading,.route-detail) .dataset-badge.demo {color:#ffd28d}
+body main .stock-profile h1 {font-size:clamp(23px,2vw,30px);line-height:1.2;margin:0;letter-spacing:-.03em;overflow-wrap:anywhere}
+body main .stock-profile .compact p {color:#bbbfc2;font-size:13px;letter-spacing:.015em;margin-top:6px}
+body main .stock-profile .notification-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body .atlas-route .stock-profile .stock-quote-grid>div:first-child {border:none;background:none;padding-left:0}
+body .atlas-route .stock-profile .stock-quote-grid>div:first-child dd {font-size:clamp(26px,2.4vw,34px)}
+body .atlas-dark main .hero-content {padding:0}
+body .atlas-dark main .hero-content br {display:none}
+body .at-research {padding-top:18px}
+body .at-research>header {padding:0 0 12px;margin-bottom:16px}
+body .at-research>header h1 {font-size:17px;letter-spacing:-.02em;margin:0;flex:1}
+body .at-research .tabs {margin:0 0 13px}
+body .at-research .price-note {display:block;margin:10px 0 0}
+@media(max-width:680px){
+ body .atlas-dark main .illustrated-heading:not(.compact) {padding-right:0}
+ body .atlas-dark main :is(.page-heading,.hero) .page-art {width:68px;height:28px;opacity:.13;top:14px;z-index:-1}
+ body .atlas-dark main .home-heading .page-art {opacity:.37}
+ body .atlas-dark main .page-heading.home-heading h1 {font-size:22px}
+ body .atlas-dark main .page-heading.home-heading {margin-bottom:10px}
+ body .atlas-dark main :is(.page-heading,.hero) h1 {font-size:20px}
+ body .at-research>header {gap:6px 14px}
+ body .at-research>header h1 {flex-basis:100%;order:3}
+ body .at-research .tabs {display:grid;grid-template-columns:1fr 1fr auto;gap:5px}
+ body .at-research .tabs button {padding:10px 5px;font-size:13px}
+}
