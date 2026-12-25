@@ -96,6 +96,7 @@ function switchTo(next){
 }
 function clearList(){for(const k of ['results','rangeList','pages'])$(k).replaceChildren()}
 async function search(){
+ clearTimeout(timer)
  $('results').before($('periods'),$('dates'),$('windowInfo'))
  const n=++ticket;seq++;clearList();$('detail').hidden=true
  $('message').textContent='Looking up imported listings…'
@@ -126,6 +127,7 @@ async function search(){
  }catch(e){if(n===ticket)error(e)}
 }
 async function load(scroll=false){
+ clearTimeout(timer);ticket++
  if(!stock)return
  evidenceId++;const n=++seq,live=mode==='live',range=mode==='market'
  $('message').textContent='Loading observed prices…';if(scroll||mode!=='past')$('detail').hidden=true
