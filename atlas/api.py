@@ -346,7 +346,8 @@ if frontend.is_dir():
     @app.get("/workspace/", include_in_schema=False)
     def workspace_page():
         html = (frontend / "index.html").read_text(encoding="utf-8")
+        html = html.replace("#f6f8f7", "#080808")
         html = html.replace('/assets/index-DzPcVNUc.js', '/atlas-market.js')
-        return HTMLResponse(html.replace('<script type="module"', '<script src="/atlas-dates.js"></script><script type="module"').replace("</head>", '<script defer src="/atlas-nav.js"></script></head>'))
+        return HTMLResponse(html.replace('<script type="module"', '<script src="/atlas-dates.js"></script><script type="module"').replace("</head>", '<link rel="stylesheet" href="/atlas-theme.css"><script defer src="/atlas-nav.js"></script></head>'))
 
     app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")

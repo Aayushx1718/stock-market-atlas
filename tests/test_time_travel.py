@@ -278,3 +278,15 @@ def test_period_login_and_coverage(sandbox):
         assert five["gaps"] and five["unknown_calendar_days"]
         client.post("/api/auth/logout", headers=headers)
         assert client.get("/api/time-travel/dates").status_code == 401
+
+
+def test_shared_theme_and_calendar(sandbox):
+    with TestClient(app) as client:
+        for path in ("/", "/workspace/", "/stock-time-travel"):
+            page = client.get(path).text
+            assert page.count("/atlas-theme.css") == page.count("/atlas-dates.js") == 1
+        theme = client.get("/atlas-theme.css")
+        assert theme.headers["content-type"].startswith("text/css")
+        assert "#080808" in theme.text and ".at-pills" in theme.text
+        assert "at-home-date" in client.get("/atlas-market.js").text
+        assert "Last observed" in client.get("/stock-time-travel").text

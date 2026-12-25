@@ -337,3 +337,8 @@ def calendar_days(listing_id: int | None = None, live: bool = False):
             result[ex] = dict(days=days, closed=closed, opened=opened, due=due,
                               configured=bool(config_for(ex)[0]))
     return dict(today=now.date(), venues=result)
+
+
+@router.get("/atlas-theme.css")
+def atlas_theme():
+    return FileResponse(pages / "theme.css", media_type="text/css")

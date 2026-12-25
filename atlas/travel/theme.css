@@ -1,0 +1,96 @@
+/* Imported workspace and research pages share a neutral ramp. */
+:root,body,body .atlas-dark,body .market-workspace,body .atlas-route {
+  --ink:#f7f7f8; --muted:#b3b4b8; --line:#333438; --page-accent:#57ed9c;
+  --green:#46e994; --mint:#46e994; --loss:#ff606c;
+  background:#080808; color:var(--ink); color-scheme:dark
+}
+body :is(.atlas-dark,.market-workspace) :is(.sidebar,.topbar,.panel,.stat,.source-card,.market-directory),
+body .panel, body .market-hero, body .market-inspector {
+  background:#171719; color:var(--ink); border-color:var(--line); box-shadow:none
+}
+body .atlas-dark .sidebar,body .market-workspace .sidebar {background:#101011}
+body .atlas-dark .topbar,body .market-workspace .topbar {background:#1b1b1d}
+body :is(.atlas-dark,.market-workspace) nav button {color:#ceced0}
+body :is(.atlas-dark,.market-workspace) nav button:is(.active,:hover) {background:#2b2c2f;color:white}
+body :is(.atlas-dark,.market-workspace) nav button.active svg {color:var(--mint)}
+body .atlas-dark :is(.hero,.illustrated-heading),body .atlas-dark .stat-icon {
+  background:#212224;border-color:#39393b;color:#fff
+}
+body .atlas-dark :is(.hero,.illustrated-heading):before,body .atlas-dark :is(.hero,.illustrated-heading):after {opacity:.08}
+body :is(h1,h2,h3,.panel-title,.market-title,.stat strong,.stock-quote-grid strong){color:#f8f8f9;letter-spacing:-.025em}
+body :is(.market-workspace,.atlas-dark,.panel) :is(select,input,textarea,.search,.select,.secondary,.research-button.secondary),
+body .market-hero :is(.market-toolbar select,.market-clock button,.market-expand,.eod-symbol),
+body button.at-date,body .at-period button.at-date,body .at-period button:not(.at-go),body .result,body .tabs button {
+  background:#242527;color:#f2f2f3;border-color:#404145
+}
+body .panel .stock-quote-grid>div,body .panel .ipo-fields>div,body .panel .event.near,
+body .atlas-dark .market-directory th,body .atlas-dark th,body .market-workspace .market-directory th,body .panel th {
+  background:#232426;color:#c4c5c8;border-color:#37383a
+}
+body .atlas-dark td, body .panel td {border-color:#303134}
+body .atlas-dark tbody tr:hover td,body .market-workspace .market-directory tr:hover td {background:#26272a}
+body :is(.market-workspace,.atlas-dark,.panel) :is(.positive,.up,.gain),body .up {color:var(--mint)}
+body :is(.market-workspace,.atlas-dark,.panel) :is(.negative,.down,.loss),body .down {color:var(--loss)}
+body .market-hero :is(.market-clock,.eod-context,.market-isolation,.rank-rail) {background:#1f2022;border-color:#333438}
+body .market-hero :is(.trace-wrap,.eod-period-traces) {background:#0b0b0c;border-color:#343537}
+body .market-hero :is(.terminal-tile,.spotlight-card) {background:#1a1b1d;border-color:#393a3c}
+body .market-hero :is(.terminal-tile,.spotlight-card):is(:hover,:focus-visible) {background:#28292c;border-color:#b8b9bb}
+body .market-hero .legend-dot.positive {background:var(--green)}
+body .market-hero .legend-dot.negative {background:var(--loss)}
+body .market-hero .market-inspector {background:#171719;border-color:#46474a}
+body .market-inspector .period-ohlcv tbody :is(th,td) {background:#222326;color:white}
+body .panel .stats b,body .stock-quote-grid strong,body .market-inspector dd {font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+body .stock-quote-grid>div:first-child :is(b,strong,dd),body .market-inspector .period-values dd {font-size:clamp(19px,1.65vw,26px)}
+body .panel .stats b{font-size:clamp(18px,1.6vw,24px)}
+body .panel .at-price {font-weight:700;font-size:clamp(32px,3vw,46px);letter-spacing:-.045em;line-height:1.2;margin:6px 0 14px}
+body .at-price small {display:inline-block;margin-left:12px;font-size:13px;letter-spacing:0;font-weight:500}
+body .at-pills,body .at-period .at-pills {gap:5px;padding-block:4px}
+body .at-pills button,body .at-period .at-pills button:not(.at-go) {background:transparent;color:#c1c2c6;border:1px solid transparent;min-width:42px}
+body .at-pills button[aria-pressed=true],body .at-period .at-pills button[aria-pressed=true],body .tabs button[aria-pressed=true] {
+ background:#37383b;color:white;border-color:#505156
+}
+body .at-pills button:focus-visible,body button.at-date:focus-visible,body .tabs button:focus-visible {outline:2px solid #57ed9c;outline-offset:2px}
+body .at-summary,body .at-coverage,body .at-period small.at-coverage {color:#bebfc2;line-height:1.55;margin:6px 0}
+body .at-coverage[data-partial=true],body .at-period small.at-coverage[data-partial=true]{color:#f1ca91}
+body .at-summary a,body .panel a {color:var(--green)}
+body .at-period button.at-go,body .panel button.go {background:var(--green);color:#061b11;border-color:transparent}
+body dialog.at-calendar {background:#19191b;color:white;border-color:#424346}
+body dialog.at-calendar :is(button,select) {background:#292a2d;border-color:#46474a;color:#f5f5f6}
+body dialog.at-calendar .at-grid button[data-state=available] {background:#163627;color:#80f3b6}
+body dialog.at-calendar .at-grid button[aria-pressed=true] {background:var(--green);color:#061b11}
+body .at-home-date {display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#bfc0c4;font-size:13px}
+body .at-home-date button {font-weight:600;display:inline-flex;align-items:center;gap:8px}
+body .at-home-date svg {color:var(--mint)}
+body .panel #chart {padding-top:8px}
+@media(max-width:600px){
+ body .panel .at-pills,body .at-period .at-pills {gap:4px}
+ body .at-period .at-pills button:not(.at-go),body .panel .at-pills button {min-width:0;min-height:40px}
+ body .at-summary,body .at-coverage,body .at-period small.at-coverage{font-size:12px}
+ body .panel .stats {gap:16px 12px}
+ body .at-period {width:100%}
+}
+body .market-hero .market-ranking-controls,body .market-inspector .inspector-heading,
+body .atlas-dark :is(.segment,.asof,.dataset-badge,.comparison-stock,.saved-stocks li),
+body .atlas-route :is(.suggestions,.listing-options button,.sector-ranking button,.suggestions button),
+body .atlas-route :is(.state-card,.empty-state,.research-empty,.empty-panel,.data-state),
+body .trade-calendar-popover,body .trade-calendar .trade-calendar-trigger {
+ background:#202124;color:#efeff0;border-color:#37383b
+}
+body .market-hero .market-ranking-controls :is(button,.market-ranking-search,select),
+body .market-inspector .research-button.secondary,body .atlas-dark :is(.row-action,.pager button),
+body .market-workspace .market-directory :is(.market-filter select,.market-stock-filters .search,.row-action),
+body .market-workspace .market-page-numbers button {background:#292a2d;color:#ececee;border-color:#414246}
+body .market-hero .market-ranking-controls button[aria-pressed=true],body .atlas-route .listing-options button:hover,
+body .atlas-route .suggestions button:hover,body .atlas-dark .mover-row:hover {background:#353638;color:white}
+body .trade-calendar button[aria-pressed=true] {background:#46e994;color:#071b12}
+body .market-hero input[type=range] {accent-color:#46e994}
+body .market-hero .market-ranking-controls .market-ranking-search input {background:transparent}
+body #filters {margin:6px 0 10px}
+body #periods {margin-bottom:6px}
+body #filters #now {margin-left:0}
+body .atlas-route .stock-profile .stock-quote-grid>div,body .atlas-route .route-state,body .route-state.state-empty {
+ background:#222326;color:#f4f4f5;border-color:#36373a
+}
+body .atlas-route .stock-profile .stock-quote-grid>div:first-child dd {color:#fff;font-size:clamp(22px,2vw,30px)}
+body .atlas-route .stock-profile .stock-quote-grid dd {font-variant-numeric:tabular-nums}
+body .at-pills button[aria-pressed=true]:not(:focus-visible) {outline:0}

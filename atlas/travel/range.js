@@ -19,7 +19,18 @@ function AtlasHome(props){
       (missing.length?' · Missing '+fmt(missing[0])+' – '+fmt(missing.at(-1)):'')+
       (!v.configured?' · Source setup required':'')
   })
-  return h('div',null,h(Al,{...props,dates:props.dates.length?props.dates:data?.days||[]}),data&&h('div',{className:'at-summary'},summary.map(t=>h('div',{key:t},t)),h('a',{href:'/stock-time-travel#coverage'},'Coverage & setup')))
+  if(!data)return h(Al,props)
+  const last=data.days.at(-1)
+  const selected=props.value||last
+  const button=h('button',{className:'at-date',disabled:!last,'aria-haspopup':'dialog',
+    'aria-label':'Trade date · '+(selected?fmt(selected):'Choose date'),
+    onClick:()=>window.AtlasDates.pick(data,selected,d=>props.onChange(d===last?'':d),true)},
+    h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,'aria-hidden':true},
+      h('rect',{x:3,y:5,width:18,height:16,rx:3}),h('path',{d:'M7 2v6m10-6v6M3 11h18'})),
+    selected?fmt(selected):'No imported dates')
+  return h('div',null,h('div',{className:'at-home-date'},'Trade date',button),
+    data&&h('div',{className:'at-summary'},summary.map(t=>h('div',{key:t},t)),
+    h('a',{href:'/stock-time-travel#coverage'},'Coverage & setup')))
 }
 
 function AtlasFocus({bars,span,frame}){

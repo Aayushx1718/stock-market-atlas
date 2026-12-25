@@ -42,7 +42,7 @@ window.AtlasDates = (() => {
     const box=document.createElement('dialog')
     box.className='at-calendar'
     box.setAttribute('aria-label','Choose date')
-    box.innerHTML='<header><button aria-label="Previous month">‹</button><select aria-label="Month"></select><select aria-label="Year"></select><button aria-label="Next month">›</button></header><div class="at-grid"></div><p>Teal · imported &nbsp; Gold · unavailable<br>Dim · closed or future &nbsp; Grey · unverified</p><footer><button>Latest available</button><button>Cancel</button></footer>'
+    box.innerHTML='<header><button aria-label="Previous month">‹</button><select aria-label="Month"></select><select aria-label="Year"></select><button aria-label="Next month">›</button></header><div class="at-grid"></div><p>Green · imported &nbsp; Gold · unavailable<br>Dim · closed or future &nbsp; Grey · unverified</p><footer><button>Latest available</button><button>Cancel</button></footer>'
     document.body.append(box)
     const [prev,next,latest,cancel]=box.querySelectorAll('button')
     const [month,year]=box.querySelectorAll('select')
