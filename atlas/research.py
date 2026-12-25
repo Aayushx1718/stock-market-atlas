@@ -28,6 +28,10 @@ def auxiliary(dataset, name):
         return list(csv.DictReader(stream))
 
 
+from atlas import actions
+from atlas.identifiers import as_of as effective_id
+
+
 def history(session, listing_id, through=None, since=None):
     statement = select(Quote).where(Quote.listing_id == listing_id)
     if since:
@@ -54,7 +58,7 @@ def index_series(dataset):
 
 
 @router.get("/history/{listing_id}")
-def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | None = None, popup: bool = False, since: date | None = None):
+def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | None = None, popup: bool = False, since: date | None = None, adjusted: bool = False):
     with Session(engine(dataset)) as session:
         listing = session.get(Listing, listing_id)
         if not listing:
@@ -65,6 +69,8 @@ def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | No
         if since and (not end or since > end or since.year < 1900 or end.year > date.today().year + 1):
             raise HTTPException(422, "Invalid history range")
         bars = history(session, listing_id, end.isoformat() if end else None, since)
+        if adjusted and dataset == "real" and end:
+            actions.adjust(bars, actions.linked(actions.index(end), listing))
         start = since or month_before(end) if end else None
         month = [bar for bar in bars if start and start.isoformat() <= bar["day"]]
         observed = {bar["day"] for bar in month}
@@ -79,7 +85,7 @@ def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | No
             if quote:
                 source = session.get(Source, quote.source_id)
                 rows = source_index(listing.exchange, quote.day, source.filename)
-                reference = previous_close(rows.get((listing.key, listing.isin), []), quote)
+                reference = previous_close(rows.get((listing.key, effective_id(listing.exchange, listing.key, listing.isin, quote.day)), []), quote)
         return {"bars": bars, "previous_close": reference, "days": dates, "through": end, "month_start": start,
                 "month": month, "missing_sessions": sorted(expected - observed), "sector": category.get("sector"),
                 "nifty50": category.get("nifty50") == "1" if category else None}
@@ -347,7 +353,7 @@ def select_movers(rows, per_side=5):
     return sorted(selected, key=lambda item: (-item["change"], item["symbol"], item["exchange"]))
 
 
-def daily_close_trends(session, day, movers, focus, start=None):
+def daily_close_trends(session, day, movers, focus, start=None, events=None):
     if not day:
         return {}, None, None
     end = date.fromisoformat(day)
@@ -372,11 +378,12 @@ def daily_close_trends(session, day, movers, focus, start=None):
         observations[quote.listing_id].append((quote, exchange))
     traces = {}
     for listing_id, quotes in observations.items():
-        baseline = float(quotes[0][0].close)
+        notices = actions.linked(events, session.get(Listing, listing_id)) if events else ()
+        baseline = float(quotes[0][0].close) / float(actions.factor(notices, quotes[0][0].day))
         points = []
         prior = None
         for quote, venue in quotes:
-            close = float(quote.close)
+            close = float(quote.close) / float(actions.factor(notices, quote.day))
             gap = bool(prior and bisect_right(previous_days[venue], prior) < bisect_right(previous_days[venue], quote.day) - 1)
             points.append({"timestamp": quote.day, "value": (close / baseline - 1) * 100, "price": close, "gap": gap})
             prior = quote.day
@@ -397,7 +404,7 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
               size: Annotated[int, Query(ge=1, le=100)] = 50,
               segment: Literal["Mainboard", "SME"] | None = None,
               movement: Literal["gainers", "losers", "flat"] | None = None,
-              daily_view: Literal["period", "single"] | None = None, table: bool = False, since: date | None = None):
+              adjusted: bool = True, daily_view: Literal["period", "single"] | None = None, table: bool = False, since: date | None = None):
     per_side = 12 if density == "expanded" else 5
     day_text = day.isoformat() if day else None
     metadata = classifications(dataset)
@@ -417,15 +424,16 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
                 period_start, day_text = session.execute(bounds).one()
                 if not period_start and (since or day):
                     raise HTTPException(404, "No imported sessions in this range")
+            events = actions.index(day_text) if adjusted and dataset == 'real' and day_text else {}
             data = eod_dashboard(session, dataset, day_text, exchange, q, sort, descending, page, size if paged else 12,
                                  classifications=metadata, sector=sector, movers_per_side=per_side,
                                  group_isin=paged, segment=segment, movement=movement, prioritize_exact=paged,
-                                 period_start=period_start)
+                                 period_start=period_start, events=events)
             movers = data["items"] if paged else data["gainers"] + data["losers"]
             priced = [item for item in movers if item["close"] is not None]
             start = data["day"] if daily_view == "single" else period_start
             traces, first, last = ({}, None, None) if table else daily_close_trends(
-                session, data["day"], priced, focus, start)
+                session, data["day"], priced, focus, start, events)
             if period_start:
                 first, last = period_start, day_text
             axis_days = sorted(session.scalars(

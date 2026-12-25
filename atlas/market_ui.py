@@ -18,13 +18,20 @@ def market_script(frontend):
     chooser = 'a.jsx(mm,{dataset:c,picked:d,choose:D=>{g(D),y("")}})'
     holding = 'a.jsx(Hy,{dataset:c,listing:d},c+":"+d.id),'
     anchors = {
+        'k.useState("Line")': 'k.useState(window.atlasPrefs.chart)',
+        'j=f?"?through="+f:"",{data:b,error:V}': 'j="?adjusted="+atlasAdj+(f?"&through="+f:""),{data:b,error:V}',
+        'const[f,y]=k.useState(""),x=cn(c),p=((Y=':
+            'const[atlasAdj,setAtlasAdj]=k.useState(window.atlasPrefs.adjusted),[f,y]=k.useState(""),x=cn(c),p=((Y=',
+        'a.jsx(My,{bars:b.bars,gaps:b.missing_sessions},d.id+":"+b.through)':
+            'a.jsxs(a.Fragment,{children:[c==="real"&&a.jsx(AtlasActions,{listing:d,until:b.through,adjusted:atlasAdj,toggle:setAtlasAdj}),a.jsx(My,{bars:b.bars,gaps:b.missing_sessions},d.id+":"+b.through)]})',
+
         '"detail","replay","swing"].includes(x)': '"detail","replay","swing","forecast"].includes(x)',
         holding: '',
 
         'className:"page-heading route-heading"': 'className:"page-heading route-heading route-"+c',
         'a.jsx(ra,{kind:"detail",title:"Stock Detail"': '!d&&a.jsx(ra,{kind:"detail",title:"Stock Detail"',
         chooser: '!d&&' + chooser,
-        '!!(b!=null&&b.bars.length)&&a.jsx(My,': chooser + ',' + holding + '!!(b!=null&&b.bars.length)&&a.jsx(My,',
+        '!!(b!=null&&b.bars.length)&&a.jsxs(a.Fragment,{children:[c==="real"&&a.jsx(AtlasActions,': chooser + ',' + holding + '!!(b!=null&&b.bars.length)&&a.jsxs(a.Fragment,{children:[c==="real"&&a.jsx(AtlasActions,',
         'a.jsx("h2",{children:d.company}),a.jsxs("p",{children:[d.exchange," · ",d.symbol,':
             'a.jsx("h1",{children:d.company}),a.jsxs("p",{children:[d.exchange," · ",d.symbol,',
         'className:"notification-actions",children:[c==="real"&&a.jsx("button",':
@@ -43,9 +50,9 @@ def market_script(frontend):
         '[V,O]=k.useState("period"),': '[V,O]=k.useState("period"),[span,setSpan]=k.useState(null),',
         '[H,B]=k.useState("full")': '[H,B]=k.useState("0930")',
         'for(const C of[ji,un])C.delete("intraday_only"),C.set("daily_view",V);':
-            'for(const C of[ji,un]){C.delete("intraday_only");C.set("daily_view",V);'
+            'for(const C of[ji,un]){C.delete("intraday_only");C.set("daily_view",V);C.set("adjusted",String(window.atlasPrefs.adjusted));'
             'if(nt){C.delete("day");if(span){C.set("since",span.from);C.set("day",span.to)}}}',
-        '"?popup=true&through="+Ct': '"?popup=true&through="+Ct+(nt&&ne?.start_time?"&since="+ne.start_time:"")',
+        '"?popup=true&through="+Ct': '"?popup=true&adjusted="+window.atlasPrefs.adjusted+"&through="+Ct+(nt&&ne?.start_time?"&since="+ne.start_time:"")',
         'cs&&(!De||cs.day===Ct)': 'cs&&(!De||nt||cs.day===Ct)',
         'ft(1),le(C.target.value)': 'ft(1),b(""),de(""),setSpan(null),le(C.target.value)',
         '" · Full period":"Full period"': '"":"Full history"',

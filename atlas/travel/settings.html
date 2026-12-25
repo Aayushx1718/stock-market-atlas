@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · Stock Market Atlas</title><link rel="stylesheet" href="/atlas-theme.css">
+<script src="/atlas-defaults.js"></script><script src="/atlas-options.js"></script></head>
+<body class="opt"><main>
+<a href="/">← Stock Market Atlas</a><h1>Settings</h1>
+<form id="prefs"><section><h2>Profile</h2><p id="account"></p>
+<label>Display name <input name="name" maxlength="60" autocomplete="nickname"></label>
+<small>Email is read-only. Verified email changes are unavailable.</small></section>
+<section><h2>Appearance</h2><label>Theme <select name="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
+<h2>Preferences</h2>
+<label>News and update times <select name="zone"><option>Asia/Kolkata</option><option>UTC</option></select></label>
+<label>Time Travel exchange <select name="venue"><option value="">Both</option><option>NSE</option><option>BSE</option></select></label>
+<label>Time Travel range <select name="period"><option>1M</option><option>3M</option><option>6M</option><option>1Y</option><option>5Y</option><option>All</option></select></label>
+<label>Stock Detail chart <select name="chart"><option>Line</option><option>Area</option><option>Candlestick</option></select></label>
+<label><input type="checkbox" name="adjusted"> Adjust daily history for reviewed splits and bonuses</label>
+<small>Price returns exclude dividends. Exchange dates stay in IST. Portfolio lots and raw quotes stay unchanged.</small></section>
+<section><h2>News sources</h2>
+<label id="personal" hidden><input type="checkbox" name="mint"> Enable Mint Markets and Companies for my personal, noncommercial local reader. I accept the <a href="https://www.livemint.com/rss" target="_blank" rel="noopener">RSS terms</a>.</label>
+<small>Mint requires the owner on localhost. GDELT and NSE availability follows the server configuration.</small></section>
+<button class="save" disabled>Save preferences</button> <span role="status" id="saved"></span></form>
+<section><h2>Alerts and notifications</h2><p>Manage in-app notifications and price alerts. Email delivery is unavailable.</p>
+<a href="/?open=inbox">Notification preferences</a> · <a href="/?open=alerts">Price alerts</a></section>
+<section><h2>Data and updates</h2><div id="sources"></div><p id="provider"></p>
+<small>Windows Task Scheduler status is local. Check with schtasks /query /fo LIST | findstr /i Atlas in CMD.</small>
+<p><button id="refresh">Recheck import status</button> <a href="/stock-time-travel#coverage">Coverage and setup</a></p></section>
+<section><h2>Security</h2><form id="password">
+<label>Current password <input required type="password" autocomplete="current-password" maxlength="128"></label>
+<label>New password <input required minlength="12" maxlength="128" type="password" autocomplete="new-password"></label>
+<button>Change password and sign out all sessions</button><p role="status"></p></form>
+<button id="logout">Sign out here</button></section>
+<section><h2>Help and export</h2><a href="/?open=help">Atlas Help</a> · <button id="download">Export my saved preferences</button>
+<p>Stock Market Atlas · Personal research workspace</p></section></main>
+<script>
+const el=id=>document.getElementById(id), form=el('prefs'), fields=form.elements
+let profile
+async function request(path,body){
+ const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','x-atlas-auth':'1'},body:JSON.stringify(body)}:{})
+ if(!r.ok)throw Error('Request declined. Check your session or input.')
+ return r.status===204?null:r.json()
+}
+function fail(e){el('saved').textContent=e.message}
+async function status(){
+ const rows=(await request('/api/eod-import-status')).exchanges
+ el('sources').replaceChildren(...rows.map(x=>Object.assign(document.createElement('p'),{textContent:
+ x.exchange+' · '+x.mode+' · '+(x.source_files||[]).join(', ')+' · Last session '+(x.last_imported||'unavailable')+' · Last import '+atlasTime(x.last_imported_at)+' · '+x.message+' · Next check '+atlasTime(x.next_check)+' · Last intraday bar '+atlasTime(x.latest_intraday_at)})))
+}
+request('/api/options').then(p=>{
+ profile=p
+ el('account').textContent=p.role+' · '+p.email
+ el('personal').hidden=!p.personal
+ for(const [name,v] of Object.entries(p.preferences)){
+  const f=fields.namedItem(name)
+  if(f.type==='checkbox')f.checked=v;else f.value=v
+ }
+ el('provider').textContent=p.provider?'Intraday configuration present. Check actual bar times for freshness.':'Intraday provider not configured.'
+ form.querySelector('button').disabled=false
+ return status()
+}).catch(fail)
+fields.theme.onchange=()=>atlasTheme(fields.theme.value)
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const values=Object.fromEntries(new FormData(form))
+ for(const key of ['adjusted','mint'])values[key]=fields[key].checked
+ try{
+  profile.preferences=await request('/api/options',values)
+  Object.assign(atlasPrefs,profile.preferences)
+  atlasTheme(values.theme,true)
+  el('saved').textContent='Saved'
+  await status()
+ }catch(e){fail(e)}
+}
+el('refresh').onclick=()=>status().catch(fail)
+el('download').onclick=()=>{
+ if(!profile)return
+ const a=document.createElement('a')
+ a.download='atlas-preferences.json'
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(profile.preferences,null,2)],{type:'application/json'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+el('logout').onclick=async()=>{const r=await fetch('/api/auth/logout',{method:'POST',headers:{'x-atlas-auth':'1'}});if(r.ok)location.replace('/login/')}
+el('password').onsubmit=async e=>{
+ e.preventDefault()
+ const f=e.target
+ try{await request('/api/options/password',{current:f[0].value,replacement:f[1].value});location.replace('/login/')}
+ catch{f.querySelector('p').textContent='Change declined. Check your current password or try again later.'}
+ finally{f.reset()}
+}
+</script></body></html>

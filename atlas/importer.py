@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
+from atlas.identifiers import as_of as effective_id
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
@@ -100,7 +101,7 @@ def master_row(session, source, existing, seen, row, segments):
     if key in seen_keys:
         raise ValueError("Duplicate listing key in master")
     listing = existing.get(key)
-    if listing and listing.isin and isin and listing.isin != isin:
+    if listing and listing.isin and isin and listing.isin != isin and effective_id(source.exchange, key, listing.isin, source.day) != isin:
         raise ValueError("Listing key already belongs to a different ISIN")
     effective_isin = isin or (listing.isin if listing else None)
     if effective_isin and effective_isin in seen_isins:
@@ -264,7 +265,7 @@ def import_file(path, *, exchange, kind, day, dataset="real", config=None,
                 if kind == "master":
                     master_row(session, source, existing, (seen, seen_isins), row, segments)
                 else:
-                    if require_quotes and key in expected and isins.get(key) and cells[headers.index("ISIN")].strip() != isins[key]:
+                    if require_quotes and key in expected and isins.get(key) and cells[headers.index("ISIN")].strip() != effective_id(exchange, key, isins[key], day):
                         conflicts += 1
                         raise ValueError(f"ISIN mismatch for {exchange} {key}. Check the listing master.")
                     daily_row(session, source, expected, seen, row, prior)

@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import BadZipFile
 
 import pandas as pd
+from atlas.identifiers import as_of as effective_id
 from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.orm import aliased
 
@@ -122,7 +123,7 @@ def previous_close(rows, quote):
         return None
 
 
-def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, size, classifications=None, sector=None, movers_per_side=5, latest_prices=False, group_isin=False, segment=None, movement=None, prioritize_exact=False, period_start=None):
+def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, size, classifications=None, sector=None, movers_per_side=5, latest_prices=False, group_isin=False, segment=None, movement=None, prioritize_exact=False, period_start=None, events=None):
     calendar = select(Coverage.day)
     if exchange:
         calendar = calendar.where(Coverage.exchange == exchange)
@@ -187,7 +188,7 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
                 source_key = (listing.exchange, day, source)
                 if source_key not in indices:
                     indices[source_key] = source_index(*source_key)
-                reference = previous_close(indices[source_key].get((listing.key, None if listing.exchange == "BSE" else listing.isin), []), quote)
+                reference = previous_close(indices[source_key].get((listing.key, None if listing.exchange == "BSE" else effective_id(listing.exchange, listing.key, listing.isin, quote.day)), []), quote)
             elif listing.id in demo_refs:
                 reference = float(demo_refs[listing.id])
         change = (float(Decimal(quote.close) - Decimal(str(reference))) / reference * 100
@@ -199,10 +200,19 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
                         "status": ("no_trade" if not quote.volume else "matched") if quote else
                                   ("missing" if listing.exchange in available else "not_imported")})
         if period_start and (span := periods.get(listing.id)):
-            change = (Decimal(span.end_close) / Decimal(span.start_close) - 1) * 100 if span.first != span.last else None
-            records[-1].update(quote_day=span.last, close=float(span.end_close),
+            from atlas.actions import linked, factor
+            notices = linked(events or {}, listing)
+            first = Decimal(span.start_close) / factor(notices, span.first)
+            last = Decimal(span.end_close) / factor(notices, span.last)
+            volume = span.volume
+            if factor(notices, span.first) != 1:
+                volume = sum(v * factor(notices, d) for d, v in session.execute(
+                    select(Quote.day, Quote.volume).where(Quote.listing_id == listing.id,
+                                                         Quote.day.between(span.first, span.last))))
+            change = (last / first - 1) * 100 if span.first != span.last else None
+            records[-1].update(quote_day=span.last, close=float(last),
                                change=float(change) if change is not None else None,
-                               volume=str(span.volume), status="matched")
+                               volume=str(volume), status="matched")
     columns = ["quote_day", "sector", "id", "company", "symbol", "key", "isin", "exchange", "segment", "close", "change", "volume", "status"]
     frame = pd.DataFrame.from_records(records, columns=columns)
     comparable = frame.loc[frame["change"].notna()].copy()

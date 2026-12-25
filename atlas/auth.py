@@ -249,7 +249,7 @@ def logout(request: Request, response: Response):
 async def protect_workspace(request, call_next):
     path = request.url.path
     public = (path in {
-        "/login", "/login/", "/login/index.html",
+        "/atlas-theme.css", "/login", "/login/", "/login/index.html",
         "/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/logout", "/api/auth/signup",
     } or re.fullmatch(r"/login/assets/[a-zA-Z0-9_-]+\.(?:js|css|svg)", path)
         or re.fullmatch(r"/login-media/(?:landscape|mobile)\.(?:mp4|jpg)", path))

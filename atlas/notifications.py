@@ -391,8 +391,8 @@ def refresh_nse_fallback():
 async def news_worker():
     while True:
         try:
-            await asyncio.to_thread(refresh_gdelt)
-            await asyncio.to_thread(refresh_nse_fallback)
+            from atlas.readers import run
+            await asyncio.to_thread(run)
         except Exception:
             log.exception("Atlas could not refresh GDELT")
         await asyncio.sleep(60)

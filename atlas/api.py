@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
+from atlas import preferences, readers
 from atlas.timeline import router as timeline_router
 from atlas.auth import protect_workspace, router as auth_router
 from atlas.auto_eod import router as auto_eod_router
@@ -49,6 +50,8 @@ async def lifespan(_app):
 app = FastAPI(title="Stock Market Atlas", lifespan=lifespan)
 app.middleware("http")(protect_workspace)
 app.include_router(auth_router)
+app.include_router(preferences.router)
+app.include_router(readers.router)
 app.include_router(timeline_router)
 app.include_router(research_router)
 app.include_router(auto_eod_router)
@@ -346,8 +349,18 @@ if frontend.is_dir():
     @app.get("/workspace/", include_in_schema=False)
     def workspace_page():
         html = (frontend / "index.html").read_text(encoding="utf-8")
+        html = html.replace("</head>", '<script src="/atlas-defaults.js"></script><script src="/atlas-options.js"></script></head>')
         html = html.replace("#f6f8f7", "#080808")
         html = html.replace('/assets/index-DzPcVNUc.js', '/atlas-market.js')
         return HTMLResponse(html.replace('<script type="module"', '<script src="/atlas-dates.js"></script><script type="module"').replace("</head>", '<link rel="stylesheet" href="/atlas-theme.css"><script defer src="/atlas-nav.js"></script></head>'))
+
+    @app.get("/login/", include_in_schema=False)
+    @app.get("/login/index.html", include_in_schema=False)
+    def login_page():
+        html = (frontend / "login/index.html").read_text("utf8")
+        return HTMLResponse(html.replace("</head>", """<link rel="stylesheet" href="/atlas-theme.css">
+<script>try{let t=localStorage.getItem('atlas.loginTheme')
+if(t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches))
+document.documentElement.dataset.skin='light'}catch{}</script></head>"""))
 
     app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")

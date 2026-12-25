@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 
+from atlas import actions
 from atlas.auto_eod import root, hours, import_final, FINAL, MAX_BYTES
 from atlas.db import Listing, Member, Source, Quote, IntradayBar, engine
 from atlas.disclosures import Bundle, folder, metrics
@@ -82,6 +83,12 @@ def events_and_facts(db, listing, start, end, quote):
         if urlsplit(article.url).scheme == "https":
             events[article.url] = dict(day=article.published[:10], title=article.title, url=article.url,
                                        source=article.source, kind="Indexed" if indexed else "Published")
+    for event in actions.linked(actions.index(end), listing):
+        if event.day >= str(start):
+            events[event.uid] = dict(day=event.day, title=event.title, url=event.url,
+                source=event.exchange, kind=event.kind, published=event.published,
+                summary=event.summary, record=event.record, factor=str(event.factor),
+                isin=event.isin, new_isin=event.new_isin)
     candidates = []
     for path in folder().glob("*.json") if listing.isin else []:
         bundle = Bundle.model_validate_json(path.read_bytes())
@@ -128,7 +135,7 @@ def pct(value, base):
 
 
 @router.get("/api/time-travel/history/{listing_id}")
-def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of: date | None = None, since: date | None = None):
+def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of: date | None = None, since: date | None = None, adjusted: bool = False):
     today = datetime.now(IST).date()
     end = as_of or today
     if end > today or end.year < 1906:
@@ -156,6 +163,13 @@ def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of:
                              change=pct(q.close, previous.close if previous else None)))
             previous = q
         events, facts = events_and_facts(db, listing, start, end, quotes[-1] if quotes else None)
+        if adjusted:
+            notices = actions.linked(actions.index(end), listing)
+            actions.adjust(rows, notices)
+            last = float(prior.close) / float(actions.factor(notices, prior.day)) if prior else None
+            for row in rows:
+                row["change"] = pct(row["close"], last)
+                last = row["close"]
         known = {row["day"] for row in rows}
         calendars = {y: read_calendar(listing.exchange, y) for y in range(start.year, end.year + 1)}
         gaps, unknown = [], 0
@@ -166,7 +180,7 @@ def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of:
             elif session and day.isoformat() not in known:
                 gaps.append(day.isoformat())
         return dict(start=start, end=end, rows=rows, events=events, facts=facts, gaps=gaps,
-                    unknown_calendar_days=unknown, change=pct(quotes[-1].close, quotes[0].close) if len(quotes)>1 else None)
+                    unknown_calendar_days=unknown, adjusted=adjusted, change=pct(rows[-1]["close"], rows[0]["close"]) if len(quotes)>1 else None)
 
 
 def session_view(db, listing, day, full, now):
@@ -211,7 +225,7 @@ def session_data(listing_id: int, full: bool = False, day: date | None = None):
 
 @router.get("/api/time-travel/market")
 def market(since: date, until: date, exchange: Literal["NSE","BSE"], offset: int = Query(0, ge=0),
-           q: str = Query("", max_length=100)):
+           q: str = Query("", max_length=100), adjusted: bool = False):
     if since > until or until > datetime.now(IST).date() or since.year < 1900:
         raise HTTPException(422, "Check date range")
     with Session(engine("real")) as db:
@@ -234,8 +248,14 @@ def market(since: date, until: date, exchange: Literal["NSE","BSE"], offset: int
         dates = set(db.scalars(select(Source.day).where(Source.kind=="daily",Source.exchange==exchange,
                            Source.day.between(since.isoformat(),until.isoformat()))))
         items = []
+        notices = actions.index(until) if adjusted else {}
         for l,m in page[:20]:
             bars = rows[l.id]
+            if actions.linked(notices, l):
+                from types import SimpleNamespace
+                bars = [SimpleNamespace(**r) for r in actions.adjust(
+                    [dict(day=b.day, open=b.open, high=b.high, low=b.low, close=b.close, volume=b.volume)
+                     for b in bars], actions.linked(notices, l))]
             items.append(dict(id=l.id, symbol=m.symbol, name=m.company, exchange=exchange, key=l.key,
                 first=bars[0].day, last=bars[-1].day, start=bars[0].close, end=bars[-1].close,
                 change=pct(bars[-1].close,bars[0].close) if len(bars)>1 else None,

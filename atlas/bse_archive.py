@@ -15,6 +15,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zipfile import BadZipFile, ZipFile
 
+from atlas.identifiers import as_of as effective_id
 from sqlalchemy import insert, select, text
 from sqlalchemy.orm import Session
 
@@ -173,7 +174,7 @@ def append_sessions(sessions, identities, *, backup_first=True, strict_identity=
                 continue
             if strict_identity:
                 conflicts = [r for r in accepted if r["key"] in existing and existing[r["key"]].isin
-                             and identities[r["key"]] != {existing[r["key"]].isin}]
+                             and identities[r["key"]] != {effective_id("BSE", r["key"], existing[r["key"]].isin, day)}]
                 if len(conflicts) * 20 >= len(accepted):
                     raise ValueError("BSE ISIN mismatch on at least 5% of eligible rows. Check the master.")
                 excluded = {r["key"] for r in conflicts}
@@ -196,6 +197,8 @@ def append_sessions(sessions, identities, *, backup_first=True, strict_identity=
                     missing.append(listing)
                 else:
                     listing = existing[key]
+                    if strict_identity and stable == effective_id("BSE", key, listing.isin, day):
+                        stable = listing.isin
                     if strict_identity and listing.isin and stable != listing.isin:
                         raise ValueError(f"BSE ISIN mismatch for {key}. Review the master and corporate actions.")
                     if listing.id not in protected:

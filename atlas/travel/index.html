@@ -1,11 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stock Time Travel · Stock Market Atlas</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080808;color:#edf5f4;font:15px/1.5 system-ui,sans-serif;color-scheme:dark;--mint:#46e994;--muted:#a4b6bb;--line:#2c3b41}main{max-width:1230px;margin:auto;padding:24px 4vw 64px}header,.bar,.tabs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:20px}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.04em;margin:23px 0 3px}h2{font-size:20px;margin:0 0 12px}h3{margin:0;font-size:16px}p{margin:5px 0 14px}small,.muted,label{color:var(--muted);font-size:13px}a,.up{color:var(--mint)}.down{color:#ff606c}a{text-decoration:none}a:hover{text-decoration:underline}input,button,select{border:1px solid #39393c;border-radius:9px;padding:10px 13px;color:#ebf5f4;background:#252629;font:inherit;max-width:100%;min-width:0}input[type=search]{flex:1;min-width:180px}button,select{cursor:pointer}button:hover,button:focus-visible{border-color:var(--mint)}button[aria-pressed=true],.go{background:var(--mint);color:#09231e;font-weight:650}.tabs{margin:20px 0}.panel{background:#162228;border:1px solid var(--line);padding:20px;border-radius:16px;margin:14px 0;min-width:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:14px;margin:20px 0}.stats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.result{display:flex;justify-content:space-between;text-align:left;align-items:center;gap:8px;width:100%;margin:6px 0;padding:12px}.result span{min-width:0;overflow-wrap:anywhere}.result small{display:block}.tag{color:var(--mint);letter-spacing:.09em;text-transform:uppercase;font-size:12px;font-weight:700}.event{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.event a{display:block;margin:5px 0}.near{border-left:3px solid #f7c872;padding-left:12px}.scroll{overflow:auto;max-height:380px}table{border-collapse:collapse;white-space:nowrap;font-size:14px;width:100%;font-variant-numeric:tabular-nums}td,th{padding:9px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:#203239;color:#c4d5d6}svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}summary{cursor:pointer;color:var(--mint)}[hidden]{display:none!important}#message{color:#fac884}#chart{margin:10px 0}.bar label input{display:block;margin-top:4px}.actions{align-items:end}#rangeList button{padding:6px}#company{overflow-wrap:anywhere}button:disabled{opacity:.4;cursor:default}#coverage{margin-top:22px}#coverage article{padding:12px 0}.muted strong{color:white}@media(max-width:580px){main{padding:16px 12px 38px}.panel{padding:13px}.grid{gap:0}.tabs button{font-size:13px;padding:9px}.bar{gap:6px}.bar label{flex:1;min-width:125px}.bar label input{font-size:13px;width:100%;padding:8px}.stats b{font-size:17px}header{font-size:13px}.stats{grid-template-columns:1fr 1fr}input,select,button{font-size:14px;padding:9px}}
-</style><link rel="stylesheet" href="/atlas-theme.css"></head>
+</style><link rel="stylesheet" href="/atlas-theme.css"><script src="/atlas-defaults.js"></script><script src="/atlas-options.js"></script></head>
 <body><main class="at-research">
-<header><a href="/">← Stock Market Atlas</a><h1>Stock Time Travel</h1><span class="tag">Imported data · IST</span></header>
+<header><a href="/">← Stock Market Atlas</a><h1>Stock Time Travel</h1><a href="/settings">Settings</a><span class="tag">Imported data · IST</span></header>
 <div class="tabs"><button id="past">Price history</button><button id="market">Market range</button><button id="live">Intraday</button></div>
 <div class="panel"><div class="bar"><input type="search" id="query" aria-label="Search stocks" placeholder="Company, symbol, code or ISIN"><select id="venue" aria-label="Exchange"><option value="">Both exchanges</option><option>NSE</option><option>BSE</option></select><button id="find" class="go">Search</button></div>
+<label id="priceMode">Daily prices <select id="adjusted"><option value="yes">Adjusted · reviewed splits and bonuses</option><option value="no">Raw · exchange prices</option></select></label>
 <div id="periods" class="at-pills" role="group" aria-label="History period" style="margin-top:14px"></div>
 <div id="dates" class="bar actions" style="margin-top:14px" hidden><label>From<input type="hidden" id="from"></label><label>To<input type="hidden" id="to"></label><button id="apply" class="go">Apply</button><button id="latest">Reset</button></div>
 <div id="windowInfo" class="at-coverage" aria-live="polite"></div>
@@ -14,10 +15,10 @@
 <section id="detail" hidden><div class="panel">
 <div id="identity" class="tag"></div><h2 id="company"></h2>
 <div class="bar actions" id="filters"><label id="asLabel">As of<input type="hidden" id="asof"></label><button id="now">Today</button><button id="full" hidden>Full session</button></div>
-<div class="at-price" id="lastQuote"></div><p id="basis" class="muted"></p><small class="price-note">Raw prices · No adjustment for splits, dividends or other corporate actions.</small><div id="summary" class="stats"></div><div id="chart"></div>
+<div class="at-price" id="lastQuote"></div><p id="basis" class="muted"></p><small class="price-note">Price returns exclude dividends. Only reviewed actions with matching listing identity are applied.</small><div id="summary" class="stats"></div><div id="chart"></div>
 <div class="bar"><label>Observation <select id="point"></select></label><span id="selected"></span></div>
 <div id="gaps" class="muted"></div></div>
-<div class="grid" id="context"><section class="panel"><h2>News &amp; filings</h2><p class="muted">Nearest dates first. A nearby event does not establish why a price moved.</p><div id="events"></div></section>
+<div class="grid" id="context"><section class="panel"><h2>News &amp; filings</h2><input type="search" id="eventFind" placeholder="Search dated events" aria-label="Search dated events"><p class="muted">Nearest dates first. A nearby event does not establish why a price moved.</p><div id="events"></div></section>
 <section class="panel"><h2>Published company details</h2><p class="muted" id="cutoff"></p><div id="facts"></div></section></div>
 <details class="panel"><summary>View OHLCV records</summary><div class="scroll" id="raw"></div></details></section>
 <section id="coverage" class="panel"><h2>Data coverage</h2><details><summary>Set up missing sessions</summary>In the project folder, run <code>python -m atlas.timeline</code> with the Atlas virtual environment. Use <code>python -m atlas.setup_eod --inbox NSE BSE</code> for a new local source. Place authorized final files in eod-inbox/NSE or eod-inbox/BSE under the active data directory. See ATLAS_TRAVEL.md for the year audit and scheduler.</details><div class="grid" id="counts"></div><small>Trading calendar dates are independent of stored prices. Missing sessions may reflect a listing date, suspension, no trade or unavailable files.</small></section>
@@ -76,7 +77,7 @@ for(const key of Object.keys(AtlasDates.presets)){
 }
 function switchTo(next){
  $('results').before($('periods'),$('dates'),$('windowInfo'))
- mode=next;off=0;seq++;ticket++;$('message').textContent=''
+ $('priceMode').hidden=next==='live';mode=next;off=0;seq++;ticket++;$('message').textContent=''
  for(const k of ['past','market','live'])$(k).setAttribute('aria-pressed',mode===k)
  $('periods').hidden=mode==='live';$('windowInfo').textContent='';$('dates').hidden=true
  $('filters').hidden=mode==='market';$('full').hidden=mode!=='live';$('context').hidden=mode==='live'
@@ -86,7 +87,7 @@ function switchTo(next){
   choosePeriod('All',false)
   if(params.has('from')){choosePeriod('Custom',false);applied='Custom';$('from').value=params.get('from');$('to').value=params.get('to')}
  }
- if(mode==='past')choosePeriod('3M',false)
+ if(mode==='past')choosePeriod(atlasPrefs.period,false)
  if(mode==='live')$('asLabel').hidden=$('now').hidden=false
  $('asof').value=mode==='live'?iso():counts.filter(c=>!stock||stock.exchange===c.exchange).map(c=>c.latest).filter(Boolean).sort().at(-1)||''
  $('now').textContent=mode==='live'?'Today':'Latest'
@@ -109,7 +110,7 @@ async function search(){
   bounds={from:$('from').value,to:$('to').value}
   const c=AtlasDates.coverage(applied,bounds.from,bounds.to,info.days.filter(d=>d>=bounds.from&&d<=bounds.to))
   $('windowInfo').textContent=c.text;$('windowInfo').dataset.partial=c.partial
-  p.set('since',bounds.from);p.set('until',bounds.to)
+  p.set('adjusted',$('adjusted').value==='yes');p.set('since',bounds.from);p.set('until',bounds.to)
  }
  try{
  const res=await api((range?'market':'search')+'?'+p)
@@ -141,7 +142,7 @@ async function load(scroll=false){
   bounds={from:AtlasDates.since(date,applied,first)||date,to:date}
   if(bounds.from>date)bounds.from=date
  }
- const result=await api(live?'session/'+stock.id+'?full='+full+'&day='+date:'history/'+stock.id+'?as_of='+bounds.to+'&since='+bounds.from)
+ const result=await api(live?'session/'+stock.id+'?full='+full+'&day='+date:'history/'+stock.id+'?as_of='+bounds.to+'&since='+bounds.from+'&adjusted='+($('adjusted').value==='yes'))
  if(n!==seq)return
  $('message').textContent=''
  data=result
@@ -187,8 +188,8 @@ async function select(i, initial=false){
   if(request!==evidenceId)return
  }
  const delta=e=>Math.abs(Date.parse(e.day)-Date.parse(chosen))/86400000
- const events=context.events.filter(e=>e.day<=chosen).sort((a,b)=>delta(a)-delta(b))
- $('events').innerHTML=events.map(e=>'<div class="event '+(delta(e)<=3?'near':'')+'"><small>'+esc(e.day)+' · '+esc(e.kind)+' · '+esc(e.source)+(e.day>chosen?' · After selection':'')+'</small>'+link(e.url,e.title)+'</div>').join('')||'No linked articles or reviewed filings in this range.'
+ const events=context.events.filter(e=>e.day<=chosen&&[e.day,e.kind,e.title,e.summary,e.source].join(' ').toLowerCase().includes($('eventFind').value.toLowerCase())).sort((a,b)=>delta(a)-delta(b))
+ $('events').innerHTML=events.map(e=>'<div class="event '+(delta(e)<=3?'near':'')+'"><small>'+esc(e.day)+' · '+esc(e.kind)+' · '+esc(e.source)+(e.day>chosen?' · After selection':'')+'</small>'+link(e.url,e.title)+'<small>'+esc(e.summary||'')+(e.record?' · Record '+esc(e.record):'')+(e.new_isin?' · '+esc(e.isin)+' → '+esc(e.new_isin):'')+'</small></div>').join('')||'No linked articles or reviewed filings in this range.'
  $('cutoff').textContent='Through '+chosen+' · Only records reviewed by this date are shown.'
  const f=context.facts
  $('facts').innerHTML=(f.reports||[]).map(({report:s,ratios})=>'<div class="event"><b>'+esc(s.period)+' · '+esc(s.end)+' · '+esc(s.basis)+'</b><p>Revenue '+fmt(s.revenue)+' · Profit '+fmt(s.profit)+' (₹ crore)</p>'+ratios.map(m=>esc(m.name)+' '+fmt(m.value)+' '+esc(m.unit)).join(' · ')+'<br>'+link(s.source.url,s.source.published+' · '+s.source.title)+'</div>').join('')+(f.ownership?'<div class="event"><b>Ownership · '+esc(f.ownership.end)+'</b><p>'+f.ownership.categories.map(c=>esc(c.label)+' '+fmt(c.percent)+'%').join(' · ')+'</p>'+link(f.ownership.source.url,f.ownership.source.published+' · '+f.ownership.source.title)+'</div>':'')||'No reviewed statements or ownership records available by this date.'
@@ -197,7 +198,7 @@ function draw(i){
  const a=data.rows,w=Math.max(260,$('chart').clientWidth),h=260
  const min=Math.min(...a.map(r=>+r.close)),max=Math.max(...a.map(r=>+r.close))
  const x=j=>a.length===1?w/2:8+(w-86)*j/(a.length-1),y=j=>max===min?100:12+158*(max-a[j].close)/(max-min)
- const peak=Math.max(1,...a.map(r=>r.volume)),mint=+a.at(-1).close<+a[0].close?'#ff606c':'#46e994'
+ const peak=Math.max(1,...a.map(r=>r.volume)),light=document.documentElement.dataset.skin==='light',mint=+a.at(-1).close<+a[0].close?(light?'#ac1532':'#ff606c'):(light?'#006637':'#46e994')
  const marks=new Set()
  for(const e of data.events||[]){
   const match=a.find(row=>row.day>=e.day)
@@ -260,5 +261,9 @@ $('full').onclick=()=>{full=!full;load()}
 
 window.onresize=()=>{if(!$('detail').hidden&&data?.rows.length)draw(+$('point').value)}
 setInterval(()=>{if(!document.hidden&&mode==='live'&&!$('detail').hidden&&$('asof').value===iso())load()},60000)
+$('venue').value=atlasPrefs.venue
+$('adjusted').value=atlasPrefs.adjusted?'yes':'no'
+$('adjusted').onchange=()=>mode==='market'?search():load()
+$('eventFind').oninput=()=>{if(data?.rows?.length)select(+$('point').value)}
 coverage().then(()=>switchTo(params.has('from')?'market':params.has('session')?'live':'past')).catch(error)
 </script></body></html>
