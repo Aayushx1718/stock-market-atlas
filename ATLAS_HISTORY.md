@@ -1,26 +1,48 @@
-# Atlas History • private research, 1 January – 24 December 2026
+# Atlas Unified • private research, 1 January – 24 December 2026
 
-Use Windows **PowerShell** in your existing account. Save AtlasBoard.zip in Downloads. Stop Atlas and let import jobs finish. Use the same ATLAS_DATA_DIR as your normal launcher. The default is the project's data directory. Leave existing accounts and files in place.
+Use Windows **PowerShell** in your existing account. Save AtlasUnified.zip in Downloads. Stop Atlas and let import jobs finish. Use the same ATLAS_DATA_DIR as your normal launcher. The default is the project's data directory. Leave existing accounts and files in place.
 
 ```powershell
 Set-Location "$HOME\stock-market-atlas"
 $py = ".\.venv\Scripts\python.exe"
-$zip = "$HOME\Downloads\AtlasBoard.zip"
+$zip = "$HOME\Downloads\AtlasUnified.zip"
 & $py $zip
 ```
 
-Check the printed data path and proposed changes. Stop on any error or unexpected local changes. If correct, run the following commands individually. The installer supports AtlasCompact, AtlasSettings and AtlasHistory, backs up affected code and SQLite databases under %LOCALAPPDATA%\AtlasBackups, and leaves existing imports in place. Keep backups private. To roll back, stop Atlas, restore the matching code backup, remove only files recorded in added.txt and keep the current databases unless a deliberate database restore is needed.
+Check the printed data path and proposed changes. Stop on any error or unexpected local changes. If correct, run the following commands individually. The installer supports AtlasCompact, AtlasSettings, AtlasHistory and both AtlasBoard releases, backs up affected code and SQLite databases under %LOCALAPPDATA%\AtlasBackups, and leaves existing imports in place. Keep backups private. To roll back, stop Atlas, restore the matching code backup, remove only files recorded in added.txt and keep the current databases unless a deliberate database restore is needed.
 
 ```powershell
 & $py $zip --apply
+```
+
+## Existing AtlasHistory or AtlasBoard installation
+
+The local owner now sees screened research in the normal Imported Home calendar, listings, quote tape, Stock Detail, Market View and Stock Time Travel. Existing applied data works immediately. To add the new NSE date, use these commands in the same window before starting Atlas. The verified 28-file cache needs only the new 358,787-byte CSV. If you originally used --folder, supply that same path to both commands. No BSE download is needed.
+
+```powershell
+& $py -m atlas.private_history NSE --fetch
+```
+
+Check the directory and the preview. For the updated cache the expected latest date is 2026-12-24. If correct, run the following. If access fails you can still start Atlas with the previous data.
+
+```powershell
+& $py -m atlas.private_history NSE --apply
 .\start-atlas-existing.cmd
 ```
 
-## Already have AtlasHistory?
+If BSE was only previewed, run `& $py -m atlas.private_history BSE --apply` once while Atlas is stopped. Do not run parallel import jobs. Open http://127.0.0.1:3000 as the owner, refresh with Ctrl+F5 and leave Official only unchecked. On first load Atlas builds a read-only view in memory. Allow extra time and memory for that first request. YTD starts January 1. Use the session slider or pick a date. Daily controls show one session at a time. The Market View period chart uses observed closes. The dedicated Private archive browser remains under Stock Time Travel.
 
-No download of historical files or re-import is needed if you applied the archive. Open Home in Imported mode or Market View in Daily view and select Private archive. YTD runs from January 1 through the last observed date. All covers the full requested window including gaps. Latest and 1D show a session. Expand Daily coverage to select an available date, or use Custom and the calendars. Expand a card to read dated closes with source labels. Green dots indicate official observations. No percentages or market breadth are inferred. The official waterfall stays separate. Back to official closes the panel.
+A missing quote stays missing. Latest uses the last available date in the selected exchange scope. In both-exchange mode one venue can have no data on that date. The listing directory uses the latest known labels, not historical index membership. The same ISIN may appear separately on two exchanges. Official only restores the previous official views for this browser tab. Reload after importing.
 
-The board omits tickers with ambiguous series and conflicts. Availability is calculated per exchange and source. A date with some prices can still have missing listings. Home's official date stays tied to original imports. New matching official dates appear when you reopen the panel. If you only previewed the download, stop Atlas and use the two --apply commands below with your existing cache. Do not repeat --fetch.
+## Optional single-date private snapshot
+
+[TejHQ documentation](https://tejhq.dev/docs) describes a free keyless snapshot per venue and session. This cloud could not reach the service. Only the adapter and synthetic responses were tested. If permitted for your private personal use, try a single missing date locally. The preview makes one HTTPS request, caches its body and checks any date or exchange metadata against the requested snapshot. Where the provider omits those fields the request URL supplies the date. Missing ISINs, unresolved keys and conflicts cannot establish a match. No credentials required. Stop if access is denied. Observe the shared free limits of 5 calls per 10 seconds and 500 per day.
+
+```powershell
+& $py -m atlas.private_history BSE --snapshot 2026-12-24
+```
+
+Only after a successful preview, repeat with --apply. For the special February 1 session use --snapshot 2026-02-01 separately for each exchange. This stores research, never exchange originals.
 
 ## First-time archive setup only
 
@@ -47,10 +69,10 @@ Sign in as owner locally at http://127.0.0.1:3000 and choose Stock Time Travel �
 
 ## Reading coverage
 
-* NSE uses [floyds1995](https://github.com/floyds1995/Auto-Index-Constituents-Tracker/tree/main/NSE/RawDataOHLCV), 28 hash-checked files. BSE uses [Aswin V](https://github.com/aswinv90/indian-market-historical-data) at c9df03b57263497ff7125e2aa8f61a7a27e457fb. Keep the license. Private educational research only. Observe source and exchange restrictions. No redistribution.
+* NSE uses [floyds1995](https://github.com/floyds1995/Auto-Index-Constituents-Tracker/tree/main/NSE/RawDataOHLCV), 29 hash-checked files. BSE uses [Aswin V](https://github.com/aswinv90/indian-market-historical-data) at c9df03b57263497ff7125e2aa8f61a7a27e457fb. Keep the license. Private educational research only. Observe source and exchange restrictions. No redistribution.
 * These third-party ticker histories lack dependable historical ISINs. At least five matching original sessions, an unambiguous equity reference and matching overlapping OHLCV are required. Price tolerance is 0.02 for rounding, volume must match. Missing observations are omitted. Mismatches, possible splits and unresolved identities limit coverage. Symbols can be reused and vendor prices may reflect adjustments. Never treat the reference identity as proof of continuity or these returns as total returns.
-* In an isolated check with 22 original dates per venue, NSE retained 616,498 rows across 3,271 series and BSE 135,636 across 587. Counts include overlaps. At least one observation existed on 241 of 243 scheduled dates per venue with originals. Both lacked 1 February and 24 December. NSE needed the original for 8 November. Your results depend on your local originals. Individual stocks may have far less coverage.
-* Original quotes take priority. Home, official coverage, portfolio, alerts and daily tasks stay on their existing sources. This does not enable live data, refresh news or change scheduled tasks.
+* In the isolated check, 22 original dates per venue were available. The normal combined views returned 606,012 NSE observations on 242 of 243 dates, and 224,569 BSE observations on 241 dates. Both lacked February 1. BSE also lacked December 24, and had only five screened listings on December 23. NSE had 2,842 on December 24. The 2,930 new archive rows include ambiguous series and records needing further identity review that do not enter the combined view. Your counts depend on original evidence and may differ.
+* The read model keeps one exchange/listing/date, preferring originals over TejHQ over screened ticker history. It excludes ambiguous series, conflicts and tickers with known identity or capital changes. Vendor ticker matching is not proof of historical ownership or continuous identity. NSE float32 prices are displayed at paise precision. A daily research comparison requires positive volume and the immediately preceding scheduled session from the same provider. Original rows use the verified exchange previous close. Missing endpoints cannot rank as full-period returns. Portfolio, alerts, official coverage and daily tasks remain separate. No live or automatic feed is activated.
 
 ## Optional original files
 

@@ -293,3 +293,62 @@ def test_shared_theme_and_calendar(sandbox):
         assert 'a.jsx("h1",{children:"Stock Market Atlas"})' in script
         assert 'a.jsx("h1",{children:"Home"})' not in script
         assert "Last observed" in client.get("/stock-time-travel").text
+
+
+def test_owner_daily_projection(sandbox,monkeypatch):
+    """Synthetic dual-listed stock, two snapshots, and an official overlap."""
+    from atlas import private_history as ph, unified, research
+    from starlette.requests import Request
+    from atlas.api import dashboard
+    request=Request(dict(type="http",scheme="http",client=("127.0.0.1",5000),
+                         path="/api/dashboard",query_string=b"local=1",headers=[(b"host",b"localhost")]))
+    request.state.atlas_account="owner"
+    identity="INX000000014"
+    monkeypatch.setattr(ph,"reference",lambda ex,folder:{("ASHA","EQ"):{"2026-12-03":(identity,1410,1430,1400,1425.60,1284500)}})
+    before=ph.sha(sandbox/"real.sqlite3")
+    class Snapshot:
+        status_code=200
+        def __init__(self,url):
+            self.day=url.split("=")[1]
+        def __enter__(self):
+            return self
+        def __exit__(self,*args):
+            pass
+        def iter_bytes(self):
+            row=dict(symbol="ASHA",series="EQ",isin=identity,open=1410,high=1430,low=1400,volume=1284500,
+                     close={"2026-12-03":1425.61,"2026-12-04":1410,"2026-12-07":1420}[self.day])
+            yield json.dumps(dict(data=[row],meta={"date":self.day,"exchange":"nse"})).encode()
+    monkeypatch.setattr(httpx,"stream",lambda method,url,**kw:Snapshot(url))
+    for day in (3,4,7):
+        args=("NSE",date(2026,12,day),sandbox)
+        ph.fetch_snapshot(*args,False)
+        assert ph.fetch_snapshot(*args,True)["counts"]["new_rows"]==1
+        assert ph.fetch_snapshot(*args,True)["counts"]["new_rows"]==0
+    model=unified.view_engine(request)
+    with Session(model) as db:
+        res=dashboard(db,"real",q="ASHA",latest_prices=True,group_isin=True)
+        assert res["day"]=="2026-12-07"
+        assert res["metrics"]["compared"]==res["metrics"]["up"]==1
+        assert len(res["items"])==2
+        items={r["exchange"]:r for r in res["items"]}
+        assert items["BSE"]["close"] is None
+        assert items["NSE"]["close"]==1420 and items["NSE"]["origin"]=="TejHQ"
+        assert dashboard(db,"real",day="2026-12-04")["metrics"]["compared"]==0
+    rows=research.stock_history(asset(),"real",request=request)["bars"]
+    assert [b["origin"] for b in rows]==["Official","TejHQ","TejHQ"]
+    assert rows[0]["close"]==1425.60
+    assert len(timeline.history(asset(),request=request)["rows"])==3
+    assert len(timeline.history(asset())["rows"])==1
+    request.state.atlas_account="member"
+    assert unified.view_engine(request) is engine("real")
+    request.state.atlas_account="owner"
+    request.scope["client"]=("192.0.2.8",80)
+    assert unified.view_engine(request) is engine("real")
+    assert ph.sha(sandbox/"real.sqlite3")==before
+
+
+def test_snapshot_wrong_date_or_exchange():
+    from atlas.private_history import snapshot_rows
+    for meta in [{"date":"2026-12-22"},{"exchange":"BSE"}]:
+        with pytest.raises(ValueError):
+            list(snapshot_rows(json.dumps({"meta":meta,"data":[{}]}),"NSE","2026-12-24"))

@@ -127,6 +127,8 @@ def defaults(request: Request):
     if request.state.atlas_account:
         with closing(sqlite3.connect(auth.account_path())) as db:
             prefs = read(db, request.state.atlas_account)
+    from atlas.unified import available
     data = prefs.model_dump(exclude={"name", "mint"})
+    data["combined"]=available(request)
     return Response("window.atlasPrefs=" + json.dumps(data), media_type="application/javascript",
                     headers={"Cross-Origin-Resource-Policy":"same-origin"})

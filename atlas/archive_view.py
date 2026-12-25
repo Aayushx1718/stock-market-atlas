@@ -104,7 +104,7 @@ def inventory(folder, exchange, opened, revision):
         db.execute("ATTACH DATABASE ? AS direct",((folder/"real.sqlite3").as_uri()+"?mode=ro",))
         db.execute("PRAGMA query_only=ON")
         for provider,code,tag,dates in db.execute("""
-            SELECT provider,code,tag,group_concat(day) FROM bars
+            SELECT provider,code,tag,group_concat(day) FROM bars JOIN series USING(ex,provider,code,tag)
             WHERE ex=? GROUP BY provider,code,tag""",(exchange,)):
             masks[provider,code,tag]=sum(bits.get(d,0) for d in dates.split(","))
         bad=set()

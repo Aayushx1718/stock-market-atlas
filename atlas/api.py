@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Request, Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import and_, func, or_, select, tuple_
@@ -65,8 +65,10 @@ app.include_router(support_router)
 app.include_router(disclosures_router)
 
 
-def database(dataset: Dataset = "demo") -> Iterator[Session]:
-    with Session(engine(dataset)) as session:
+def database(dataset: Dataset = "demo", request: Request = None) -> Iterator[Session]:
+    from atlas.unified import view_engine
+    target=view_engine(request,dataset) if request and request.url.path=="/api/dashboard" else engine(dataset)
+    with Session(target) as session:
         yield session
 
 

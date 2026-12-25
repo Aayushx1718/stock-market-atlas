@@ -9,7 +9,8 @@ import sqlite3
 from typing import Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Query
+from atlas.unified import view_engine, label
+from fastapi import Request, APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
@@ -37,11 +38,12 @@ def navigation():
 
 
 @router.get("/api/time-travel/coverage")
-def coverage():
+def coverage(request: Request = None):
     path = root().resolve() / "real.sqlite3"
     if not path.is_file():
         raise HTTPException(404, "No Imported database. Check ATLAS_DATA_DIR.")
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(view_engine(request).raw_connection()) as conn:
+        db=conn.driver_connection
         db.row_factory = sqlite3.Row
         result = []
         for venue in ("NSE", "BSE"):
@@ -52,6 +54,7 @@ def coverage():
             years = [year for year in (2026, 2027) if read_calendar(venue, year)]
             result.append(dict(row, exchange=venue, calendar_years=years,
                                calendar_through=f"{max(years)}-12-31" if years else None))
+        db.row_factory=None
         return result
 
 
@@ -135,7 +138,7 @@ def pct(value, base):
 
 
 @router.get("/api/time-travel/history/{listing_id}")
-def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of: date | None = None, since: date | None = None, adjusted: bool = False):
+def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of: date | None = None, since: date | None = None, adjusted: bool = False, request: Request = None):
     today = datetime.now(IST).date()
     end = as_of or today
     if end > today or end.year < 1906:
@@ -148,7 +151,7 @@ def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of:
         if since > end or since.year < 1900:
             raise HTTPException(422, "Invalid date range")
         start = since
-    with Session(engine("real")) as db:
+    with Session(view_engine(request)) as db:
         listing = db.get(Listing, listing_id)
         if not listing:
             raise HTTPException(404, "Listing unavailable")
@@ -158,7 +161,7 @@ def history(listing_id: int, months: Literal["3", "6", "12", "60"] = "3", as_of:
         previous = prior
         rows = []
         for q in quotes:
-            rows.append(dict(day=q.day, open=q.open, high=q.high, low=q.low, close=q.close, volume=q.volume,
+            rows.append(dict(day=q.day, open=q.open, high=q.high, low=q.low, close=q.close, volume=q.volume, origin=label(db,q.source_id),
                              previous_day=previous.day if previous else None,
                              change=pct(q.close, previous.close if previous else None)))
             previous = q
@@ -225,12 +228,12 @@ def session_data(listing_id: int, full: bool = False, day: date | None = None):
 
 @router.get("/api/time-travel/market")
 def market(since: date, until: date, exchange: Literal["NSE","BSE"], offset: int = Query(0, ge=0),
-           q: str = Query("", max_length=100), adjusted: bool = False):
+           q: str = Query("", max_length=100), adjusted: bool = False, request: Request = None):
     if since > until or until > datetime.now(IST).date() or since.year < 1900:
         raise HTTPException(422, "Check date range")
-    with Session(engine("real")) as db:
+    with Session(view_engine(request)) as db:
         latest = select(Member.source_id).join(Source).where(Member.listing_id == Listing.id,
-            Source.day <= until.isoformat()).order_by(Source.day.desc(), Source.id.desc()).limit(1).correlate(Listing)
+            True if hasattr(db.bind,"atlas_sources") else Source.day <= until.isoformat()).order_by(Source.day.desc(), Source.id.desc()).limit(1).correlate(Listing)
         query = select(Listing, Member).join(Member).where(Listing.exchange == exchange,
             Member.source_id == latest.scalar_subquery(), select(Quote.day).where(Quote.listing_id == Listing.id,
             Quote.day.between(since.isoformat(), until.isoformat())).exists())
@@ -247,17 +250,20 @@ def market(since: date, until: date, exchange: Literal["NSE","BSE"], offset: int
             rows[row.listing_id].append(row)
         dates = set(db.scalars(select(Source.day).where(Source.kind=="daily",Source.exchange==exchange,
                            Source.day.between(since.isoformat(),until.isoformat()))))
+        if hasattr(db.bind,"atlas_counts"):
+            dates={d for d in db.bind.atlas_counts[exchange] if since.isoformat()<=d<=until.isoformat()}
         items = []
         notices = actions.index(until) if adjusted else {}
         for l,m in page[:20]:
             bars = rows[l.id]
+            origins=sorted({label(db,b.source_id) for b in bars})
             if actions.linked(notices, l):
                 from types import SimpleNamespace
                 bars = [SimpleNamespace(**r) for r in actions.adjust(
                     [dict(day=b.day, open=b.open, high=b.high, low=b.low, close=b.close, volume=b.volume)
                      for b in bars], actions.linked(notices, l))]
             items.append(dict(id=l.id, symbol=m.symbol, name=m.company, exchange=exchange, key=l.key,
-                first=bars[0].day, last=bars[-1].day, start=bars[0].close, end=bars[-1].close,
+                origin=" + ".join(origins), first=bars[0].day, last=bars[-1].day, start=bars[0].close, end=bars[-1].close,
                 change=pct(bars[-1].close,bars[0].close) if len(bars)>1 else None,
                 high=max(float(b.high) for b in bars), low=min(float(b.low) for b in bars),
                 volume=sum(b.volume for b in bars), sessions=len(bars), available=len(dates)))
@@ -329,12 +335,12 @@ def date_component():
 
 
 @router.get("/api/time-travel/dates")
-def calendar_days(listing_id: int | None = None, live: bool = False):
+def calendar_days(listing_id: int | None = None, live: bool = False, request: Request = None):
     from atlas.db import Coverage
     from atlas.auto_eod import config_for, PUBLICATION_DELAY
     now = datetime.now(IST)
     result = {}
-    with Session(engine("real")) as db:
+    with Session(engine("real") if live else view_engine(request)) as db:
         for ex in ("NSE", "BSE"):
             query = select(Coverage.day).where(Coverage.exchange == ex)
             if live or listing_id:
@@ -354,7 +360,7 @@ def calendar_days(listing_id: int | None = None, live: bool = False):
                         opened.append(d.isoformat())
                         if now >= datetime.combine(d, window[2], IST) + PUBLICATION_DELAY:
                             due.append(d.isoformat())
-            result[ex] = dict(days=days, closed=closed, opened=opened, due=due,
+            result[ex] = dict(days=days, sources=getattr(db.bind,"atlas_counts",{}).get(ex,{}), closed=closed, opened=opened, due=due,
                               configured=bool(config_for(ex)[0]))
     return dict(today=now.date(), venues=result)
 

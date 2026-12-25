@@ -34,11 +34,20 @@ const box=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>'
 const table=(headers,rows)=>'<table><thead><tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
 let mode='past', stock, period='3M', applied='3M', bounds=null, full=false, off=0, ticket=0, seq=0, data, counts=[], timer
 async function api(path){
- const r=await fetch('/api/time-travel/'+path,{cache:'no-store'})
+ const url=new URL('/api/time-travel/'+path,location.origin)
+ if(window.atlasLocal&&/^(coverage|history|market)/.test(path))url.searchParams.set('local','1')
+ const r=await fetch(url,{cache:'no-store'})
  if(!r.ok)throw Error(r.status===401?'Sign in to Atlas again.':r.status===422?'Check the dates and selection.':'Data unavailable. Check the local server and imported records.')
  return r.json()
 }
 function error(e){$('message').textContent=e.message}
+if(atlasPrefs.combined){
+ const label=document.createElement('label'),field=document.createElement('input')
+ field.type='checkbox';field.checked=!window.atlasLocal;field.onchange=window.atlasSwitch
+ label.append(field,' Official only')
+ document.querySelector('.at-research header').append(label)
+ if(window.atlasLocal)document.querySelector('header .tag').textContent='Local EOD · partial · screened prices may be adjusted'
+}
 async function coverage(){
  counts=await api('coverage')
  $('counts').innerHTML=counts.map(c=>'<article><strong>'+c.exchange+' · '+fmt(c.records)+' daily prices</strong><br>'+esc(c.first)+' → '+esc(c.latest)+'<br><small>'+fmt(c.sessions)+' sessions · '+fmt(c.priced_listings)+' priced listings<br>Calendar through '+esc(c.calendar_through)+'</small></article>').join('')
@@ -119,7 +128,7 @@ async function search(){
  $('message').textContent=rows.length?'':'No matching imported records for this selection.'
  if(range){
  $('results').innerHTML='<p class="muted">First to last stored close · sessions shown against imported exchange dates. Choose a stock for daily prices and calendar gaps.</p>'
- $('rangeList').innerHTML=table(['Stock','First','Start','Last','End','Observed return','High','Low','Volume','Sessions'],rows.map((r,i)=>['<button data-i="'+i+'">'+esc(r.symbol)+' · '+esc(r.key)+'</button>',esc(r.first),money(r.start),esc(r.last),money(r.end),pct(r.change),money(r.high),money(r.low),fmt(r.volume),r.sessions+'/'+r.available]))
+ $('rangeList').innerHTML=table(['Stock','First','Start','Last','End','Observed return','High','Low','Volume','Sessions'],rows.map((r,i)=>['<button data-i="'+i+'">'+esc(r.symbol)+' · '+esc(r.key)+'</button> · '+esc(r.origin),esc(r.first),money(r.start),esc(r.last),money(r.end),pct(r.change),money(r.high),money(r.low),fmt(r.volume),r.sessions+'/'+r.available]))
  }else $('results').innerHTML=rows.map((r,i)=>'<button class="result" data-i="'+i+'"><span>'+esc(r.name)+'<small>'+esc(r.symbol)+' · '+esc(r.key)+' · '+esc(r.isin)+'</small></span><b class="tag">'+esc(r.exchange)+'</b></button>').join('')
  document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{stock=rows[+b.dataset.i];if(!range)clearList();load(true)})
  for(const [label,step,show] of [['Previous',-20,off>0],['Next',20,range?res.more:res.length>20]])if(show){
@@ -157,14 +166,14 @@ async function load(scroll=false){
  $('basis').dataset.partial=false
  if(!live){
   const c=AtlasDates.coverage(applied,data.start,data.end,a.map(r=>r.day))
-  $('basis').textContent=c.text+(data.gaps.length?' · '+data.gaps.length+' known gaps':'')
+  $('basis').textContent=c.text+' · '+[...new Set(a.map(r=>r.origin))].join(' + ')+(data.gaps.length?' · '+data.gaps.length+' known gaps':'')
   $('basis').dataset.partial=c.partial||!!data.gaps.length
  }
  $('summary').innerHTML=first?box(live?'First bar close':'First close',money(first.close))+box('Last close',money(last.close))+box(live?'vs previous close':'Observed return',pct(live?last.change:data.change))+box('High',money(Math.max(...a.map(r=>+r.high))))+box('Low',money(Math.min(...a.map(r=>+r.low))))+box('Volume',fmt(a.reduce((v,r)=>v+r.volume,0))):''
  $('gaps').innerHTML=live?'Completed bars only. Times indicate bar ends. No interpolated prices.': '<p>Known scheduled dates without a price: '+data.gaps.length+' · Days without calendar verification: '+data.unknown_calendar_days+'</p>'+(data.gaps.length?'<details><summary>Show missing dates</summary>'+data.gaps.join(' · ')+'</details>':'')
- $('point').innerHTML=a.map((r,i)=>'<option value="'+i+'">'+esc(r.day)+'</option>').reverse().join('')
+ $('point').innerHTML=a.map((r,i)=>'<option value="'+i+'">'+esc(r.day)+(live?'':' · '+esc(r.origin))+'</option>').reverse().join('')
  $('point').disabled=!a.length
- $('raw').innerHTML=table(['Date / IST','Open','High','Low','Close','Volume'],a.slice().reverse().map(r=>[esc(r.day),money(r.open),money(r.high),money(r.low),money(r.close),fmt(r.volume)]))
+ $('raw').innerHTML=table(['Date / IST','Open','High','Low','Close','Volume'],a.slice().reverse().map(r=>[esc(r.day)+(live?'':' · '+esc(r.origin)),money(r.open),money(r.high),money(r.low),money(r.close),fmt(r.volume)]))
  select(a.length-1,true)
  if(scroll)$('detail').scrollIntoView({behavior:'smooth',block:'start'})
  }catch(e){if(n===seq){$('results').before($('periods'),$('dates'),$('windowInfo'));$('detail').hidden=true;error(e)}}

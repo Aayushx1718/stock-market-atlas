@@ -10,7 +10,7 @@ from zipfile import BadZipFile
 
 import pandas as pd
 from atlas.identifiers import as_of as effective_id
-from sqlalchemy import and_, func, select, tuple_
+from sqlalchemy import and_, func, select, tuple_, text
 from sqlalchemy.orm import aliased
 
 from atlas.db import Coverage, Listing, Member, Quote, Source
@@ -124,6 +124,9 @@ def previous_close(rows, quote):
 
 
 def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, size, classifications=None, sector=None, movers_per_side=5, latest_prices=False, group_isin=False, segment=None, movement=None, prioritize_exact=False, period_start=None, events=None):
+    combined=hasattr(session.bind,"atlas_sources")
+    if combined:
+        latest_prices=False
     calendar = select(Coverage.day)
     if exchange:
         calendar = calendar.where(Coverage.exchange == exchange)
@@ -152,7 +155,13 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
             demo_refs = dict(session.execute(select(Quote.listing_id, Quote.close)
                                              .where(Quote.day == prior)).all())
     members = Member.source_id.in_(master_ids)
-    if observed_period:
+    if combined:
+        # One current directory entry per listing, including previously observed BSE codes.
+        members=tuple_(Member.listing_id,Member.source_id).in_(
+            text("SELECT listing_id,source_id FROM directory"))
+        if exchange:
+            members=members & (Listing.exchange==exchange)
+    elif observed_period:
         # Materialize the latest dated membership once, including out-of-order backfills.
         observed = (select(Member.listing_id, Member.source_id, func.row_number().over(
                         partition_by=Member.listing_id, order_by=(Source.day.desc(), Source.id.desc())).label("pos"))
@@ -168,13 +177,23 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
     periods = {}
     if period_start and day:
         spans = (select(Quote.listing_id, func.min(Quote.day).label("first"),
-                        func.max(Quote.day).label("last"), func.sum(Quote.volume).label("volume"))
+                        func.max(Quote.day).label("last"), func.sum(Quote.volume).label("volume"),
+                        func.min(Quote.source_id).label("lowest"),func.max(Quote.source_id).label("highest"),
+                        func.count().label("sessions"))
                  .where(Quote.day.between(period_start, day)).group_by(Quote.listing_id).subquery())
         first_quote, last_quote = aliased(Quote), aliased(Quote)
         periods = {row.listing_id: row for row in session.execute(
             select(spans, first_quote.close.label("start_close"), last_quote.close.label("end_close"))
             .join(first_quote, and_(first_quote.listing_id == spans.c.listing_id, first_quote.day == spans.c.first))
             .join(last_quote, and_(last_quote.listing_id == spans.c.listing_id, last_quote.day == spans.c.last)))}
+    previous={}
+    if combined and not period_start:
+        for ex,calendar_map in session.bind.atlas_previous.items():
+            if day in calendar_map:
+                for ident,sid,close,vol in session.execute(select(Quote.listing_id,Quote.source_id,Quote.close,Quote.volume)
+                        .join(Listing).where(Listing.exchange==ex,Quote.day==calendar_map[day])):
+                    if vol and sid<0:
+                        previous[ident,sid]=float(close)
     sectors = set()
     for listing, member, quote, source in session.execute(statement):
         category = (classifications or {}).get((listing.exchange, listing.key), {}).get("sector")
@@ -184,7 +203,9 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
             continue
         reference = None
         if quote and quote.volume and not period_start:
-            if dataset == "real":
+            if combined and quote.source_id<0:
+                reference=previous.get((listing.id,quote.source_id))
+            elif dataset == "real":
                 source_key = (listing.exchange, day, source)
                 if source_key not in indices:
                     indices[source_key] = source_index(*source_key)
@@ -199,6 +220,10 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
                         "change": change, "volume": str(quote.volume) if quote else None,
                         "status": ("no_trade" if not quote.volume else "matched") if quote else
                                   ("missing" if listing.exchange in available else "not_imported")})
+        if combined:
+            records[-1].update(origin=session.bind.atlas_sources.get(quote.source_id,"Official") if quote else "Missing",
+                open=float(quote.open) if quote else None,high=float(quote.high) if quote else None,
+                low=float(quote.low) if quote else None)
         if period_start and (span := periods.get(listing.id)):
             from atlas.actions import linked, factor
             notices = linked(events or {}, listing)
@@ -213,7 +238,20 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
             records[-1].update(quote_day=span.last, close=float(last),
                                change=float(change) if change is not None else None,
                                volume=str(volume), status="matched")
+            if combined:
+                origin=session.bind.atlas_sources.get(span.lowest,"Official")
+                if span.lowest<0 and span.highest!=span.lowest:
+                    origin="Mixed · "+origin
+                records[-1].update(origin=origin,first_day=span.first,sessions=span.sessions)
+                if span.first!=period_start:
+                    records[-1].update(change=None,origin=origin+" · late start")
+                if span.last!=day:
+                    records[-1].update(status="older_quote",change=None)
     columns = ["quote_day", "sector", "id", "company", "symbol", "key", "isin", "exchange", "segment", "close", "change", "volume", "status"]
+    if combined:
+        columns+=["origin","open","high","low"]
+        if period_start:
+            columns+=["first_day","sessions"]
     frame = pd.DataFrame.from_records(records, columns=columns)
     comparable = frame.loc[frame["change"].notna()].copy()
     changes = comparable["change"]
@@ -224,6 +262,8 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
                "compared": len(comparable), "up": int((changes > 0).sum()),
                "down": int((changes < 0).sum()), "flat": int((changes == 0).sum()),
                "volume": str(sum(int(record["volume"]) for record in records if record["volume"] is not None))}
+    if combined:
+        metrics["sources"]={ex:session.bind.atlas_counts[ex].get(day,{}) for ex in ([exchange] if exchange else ["NSE","BSE"])}
     if segment:
         frame = frame[frame["segment"] == segment]
     if movement == "gainers":
@@ -303,6 +343,11 @@ def eod_dashboard(session, dataset, day, exchange, q, sort, descending, page, si
                         .sort_values("group_order", kind="stable"))
     else:
         items = entries(frame.iloc[start:end])
-    return {"sectors": sorted(sectors), "days": days, "day": day, "exchanges_with_imports": available,
+    tape={}
+    if combined and exchange and not period_start:
+        current=frame[frame["close"].notna()]
+        pinned=current[current["symbol"].isin(["RELIANCE","TCS","HDFCBANK","INFY","ICICIBANK"])]
+        tape["tape"]=entries(pinned if not pinned.empty else current.head(5))
+    return {**tape,"sectors": sorted(sectors), "days": days, "day": day, "exchanges_with_imports": available,
             "metrics": metrics, "gainers": entries(gainers), "losers": entries(losers),
             "total": len(frame), "group_total": group_total, "items": items}

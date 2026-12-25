@@ -31,7 +31,7 @@ window.AtlasDates = (() => {
   document.head.append(css)
   const fmt = day => day ? new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}) : 'Choose date'
   async function read(venue='',id,live=false){
-    const res=await fetch('/api/time-travel/dates?live='+live+(id?'&listing_id='+id:''))
+    const res=await fetch('/api/time-travel/dates?'+(live?'':window.atlasQuery||'')+'live='+live+(id?'&listing_id='+id:''))
     if(!res.ok)throw Error('Coverage unavailable')
     const {venues,today}=await res.json()
     const entries=venue?[venues[venue]]:Object.values(venues)
@@ -74,6 +74,10 @@ window.AtlasDates = (() => {
         b.dataset.state=state;b.textContent=d;b.disabled=['future','closed'].includes(state)
         b.setAttribute('aria-pressed',key===value)
         b.setAttribute('aria-label',fmt(key)+' · '+state)
+        if(data.venues&&window.atlasLocal){
+          const sources=Object.entries(data.venues).flatMap(([ex,v])=>Object.entries(v.sources?.[key]||{}).map(([name,count])=>ex+' '+name+' '+count))
+          if(sources.length)b.title=sources.join(' · ')
+        }
         b.onclick=()=>{if(only&&state!=='available'){box.querySelector('p').textContent='No imported prices for '+fmt(key);return}finish(key)}
         b.onkeydown=e=>{
           const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key]
@@ -91,8 +95,10 @@ window.AtlasDates = (() => {
     box.showModal()
     box.querySelector('[aria-pressed=true]')?.focus()
   }
-  const presets={'1D':0,'1M':1,'3M':3,'6M':6,'1Y':12,'5Y':60,All:null,Custom:null}
+  const presets={'1D':0,'1M':1,'3M':3,'6M':6,YTD:0,'1Y':12,'5Y':60,All:null,Custom:null}
   function since(end,key,first){
+    if(!end)return first
+    if(key==='YTD')return end.slice(0,4)+'-01-01'
     if(key==='All')return first
     const d=new Date(end),day=d.getUTCDate()
     d.setUTCDate(1)

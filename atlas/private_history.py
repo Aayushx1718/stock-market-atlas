@@ -193,7 +193,56 @@ def reference(ex, data):
     return verified
 
 
+def snapshot_rows(payload,ex,day):
+    """The documented snapshot date is in the HTTPS URL. Check any echoed fields."""
+    body=json.loads(payload)
+    records=body.get("data")
+    if not isinstance(records,list) or not records:
+        raise ValueError("No snapshot observations. Check publication date.")
+    for item in [body.get("meta") or {},*records]:
+        if not isinstance(item,dict):
+            raise ValueError("Invalid snapshot schema")
+        for name in ("date","trade_date","trading_date"):
+            if name in item and str(item[name])[:10]!=day:
+                raise ValueError("Snapshot date mismatch")
+        if "exchange" in item and str(item["exchange"]).upper()!=ex:
+            raise ValueError("Snapshot exchange mismatch")
+    for row in records:
+        yield dict(row,date=day)
+
+
+def fetch_snapshot(ex,stamp,data,apply):
+    day=stamp.isoformat()
+    if day not in days(ex):
+        raise ValueError("Expected a scheduled session in the supported window")
+    folder=data/"private-sources"/"TejHQ"
+    folder.mkdir(parents=True,exist_ok=True)
+    path=folder/f"{ex}-{day}.json"
+    digest=path.with_suffix(".sha256")
+    url=f"https://api.tejhq.dev/v1/snapshot/{ex.lower()}?date={day}"
+    print("TejHQ · private research ·",url)
+    if not apply:
+        import httpx
+        with httpx.stream("GET",url,timeout=30,follow_redirects=False) as response:
+            if response.status_code!=200:
+                raise ValueError(f"TejHQ returned HTTP {response.status_code}. Stop and respect provider limits.")
+            body=bytearray()
+            for chunk in response.iter_bytes():
+                body.extend(chunk)
+                if len(body)>16_000_000:
+                    raise ValueError("Snapshot exceeds size limit")
+        list(snapshot_rows(body,ex,day))
+        path.write_bytes(body)
+        digest.write_text(sha(path),encoding="ascii")
+    if not digest.is_file() or not path.is_file() or sha(path)!=digest.read_text(encoding="ascii"):
+        raise ValueError("Preview this exact snapshot before applying")
+    return stage(ex,"TejHQ",[path],{},data,apply)
+
+
 def batches(file):
+    if file.suffix==".json":
+        yield from snapshot_rows(file.read_bytes(),file.stem[:3],file.stem[4:])
+        return
     if file.suffix.lower()==".csv":
         with file.open(encoding="utf-8-sig") as stream:
             yield from csv.DictReader(stream)
@@ -242,7 +291,7 @@ def series_rows(ex, files, symbols, tej, expected, counts, rejected):
                 if not day.startswith(file.stem if file.suffix==".parquet" else datetime.strptime(file.stem,"%Y%m%d").date().isoformat()):
                     raise ValueError("Incorrect file date: "+file.name)
             if ex=="NSE":
-                key=(row["symbol"].strip().upper(),row["series"].strip().upper())
+                key=(str(row.get("symbol") or "").strip().upper(),str(row.get("series") or "").strip().upper())
                 if key[1] not in SERIES:
                     counts["other_series"]+=1
                     continue
@@ -358,6 +407,11 @@ def stage(ex, source, files, symbols, data, apply):
                 prior=out.execute("SELECT anchor FROM series WHERE ex=? AND provider=? AND code=? AND tag=?",args).fetchone()
                 if prior and prior[0]!=anchor:
                     raise ValueError("Changed reference identity. Review before importing.")
+                if tej and prior:
+                    for day,(prices,isin,name) in rows.items():
+                        stored=out.execute("SELECT o,h,l,c,v FROM bars WHERE ex=? AND provider=? AND code=? AND tag=? AND day=?",(*args,day)).fetchone()
+                        if stored and not match(prices,stored):
+                            raise ValueError("Conflicting TejHQ observation. Reconcile before importing.")
                 out.execute("INSERT OR REPLACE INTO series VALUES(?,?,?,?,?,?)",(*args,anchor,n))
                 counts["series"]+=1
                 counts["matched_overlap"]+=n
@@ -371,7 +425,7 @@ def stage(ex, source, files, symbols, data, apply):
             # retaining all private observations and the prior backup.
             old_keys=set(out.execute("SELECT code,tag FROM series WHERE ex=? AND provider=?",(ex,source)))
             out.executemany("DELETE FROM series WHERE ex=? AND provider=? AND code=? AND tag=?",
-                            ((ex,source,*k) for k in old_keys-admitted))
+                            ((ex,source,*k) for k in (old_keys-admitted if not tej else rejected.keys() & old_keys)))
             reason.update(rejected.values())
             if not counts["series"]:
                 raise ValueError(f"No qualified series: {reason}")
@@ -400,6 +454,7 @@ def main():
     parser.add_argument("--folder",type=Path)
     parser.add_argument("--fetch",action="store_true")
     parser.add_argument("--originals",action="store_true")
+    parser.add_argument("--snapshot",type=date.fromisoformat)
     parser.add_argument("--tej",type=Path)
     parser.add_argument("--apply",action="store_true")
     parser.add_argument("--start",type=date.fromisoformat,default=START)
@@ -410,6 +465,14 @@ def main():
     if not (data/"real.sqlite3").is_file():
         parser.error("Existing real.sqlite3 missing. Check ATLAS_DATA_DIR.")
     print("Data directory",data,"Apply" if args.apply else "Preview",flush=True)
+    if args.snapshot:
+        if args.tej or args.fetch or args.folder or args.originals or args.start!=START or args.end!=END:
+            parser.error("Use --snapshot YYYY-MM-DD and optionally --apply only")
+        try:
+            fetch_snapshot(ex,args.snapshot,data,args.apply)
+        except Exception as error:
+            parser.error(str(error))
+        return
     if args.originals:
         if args.fetch or args.tej:
             parser.error("Original files use --folder only")

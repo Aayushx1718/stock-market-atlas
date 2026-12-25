@@ -6,7 +6,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from atlas.unified import view_engine, label
+from fastapi import Request, APIRouter, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,7 @@ def history(session, listing_id, through=None, since=None):
     if through:
         statement = statement.where(Quote.day <= through)
     return [{"day": row.day, "open": float(row.open), "high": float(row.high),
-             "low": float(row.low), "close": float(row.close), "volume": row.volume}
+             "low": float(row.low), "close": float(row.close), "volume": row.volume, "origin":label(session,row.source_id)}
             for row in session.scalars(statement.order_by(Quote.day))]
 
 
@@ -58,8 +59,8 @@ def index_series(dataset):
 
 
 @router.get("/history/{listing_id}")
-def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | None = None, popup: bool = False, since: date | None = None, adjusted: bool = False):
-    with Session(engine(dataset)) as session:
+def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | None = None, popup: bool = False, since: date | None = None, adjusted: bool = False, request: Request = None):
+    with Session(view_engine(request,dataset)) as session:
         listing = session.get(Listing, listing_id)
         if not listing:
             raise HTTPException(404, "Listing not found")
@@ -82,7 +83,7 @@ def stock_history(listing_id: int, dataset: Dataset = "demo", through: date | No
         reference = None
         if popup and dataset == "real" and end:
             quote = session.get(Quote, (listing_id, end.isoformat()))
-            if quote:
+            if quote and quote.source_id>0:
                 source = session.get(Source, quote.source_id)
                 rows = source_index(listing.exchange, quote.day, source.filename)
                 reference = previous_close(rows.get((listing.key, effective_id(listing.exchange, listing.key, listing.isin, quote.day)), []), quote)
@@ -385,7 +386,7 @@ def daily_close_trends(session, day, movers, focus, start=None, events=None):
         for quote, venue in quotes:
             close = float(quote.close) / float(actions.factor(notices, quote.day))
             gap = bool(prior and bisect_right(previous_days[venue], prior) < bisect_right(previous_days[venue], quote.day) - 1)
-            points.append({"timestamp": quote.day, "value": (close / baseline - 1) * 100, "price": close, "gap": gap})
+            points.append({"timestamp": quote.day, "value": (close / baseline - 1) * 100, "price": close, "gap": gap, "origin":label(session,quote.source_id)})
             prior = quote.day
         traces[listing_id] = points
     return traces, min((stamp for stamps in previous_days.values() for stamp in stamps), default=day), day
@@ -404,12 +405,12 @@ def waterfall(dataset: Dataset = "real", day: date | None = None, sector: str = 
               size: Annotated[int, Query(ge=1, le=100)] = 50,
               segment: Literal["Mainboard", "SME"] | None = None,
               movement: Literal["gainers", "losers", "flat"] | None = None,
-              adjusted: bool = True, daily_view: Literal["period", "single"] | None = None, table: bool = False, since: date | None = None):
+              adjusted: bool = True, daily_view: Literal["period", "single"] | None = None, table: bool = False, since: date | None = None, request: Request = None):
     per_side = 12 if density == "expanded" else 5
     day_text = day.isoformat() if day else None
     metadata = classifications(dataset)
     if dataset == "real" and not intraday_only:
-        with Session(engine(dataset)) as session:
+        with Session(view_engine(request,dataset)) as session:
             period_start = None
             if daily_view == "period":
                 if day and since and since > day:
